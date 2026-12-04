@@ -1,33 +1,31 @@
-﻿# Node
+﻿# Node and Next.js
 node_modules/
-frontend/node_modules/
 .next/
-frontend/.next/
 out/
 build/
 dist/
 
 # Python
 venv/
-backend/venv/
 .venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+backend/venv/
 
 # Environment secrets
 .env
-.env.local
-.env.production
-.env.development
+.env.*
+!.env.example
 backend/.env
 frontend/.env.local
 
-# Datasets and database backups
-datasets/cricsheet/
-datasets/*.zip
+# Local datasets and database backups
+datasets/
 *.dump
 *.backup
+*.sql
+*.zip
 
 # ML binary files
 ml_models/
@@ -35,6 +33,12 @@ ml_models/
 *.pkl
 *.pt
 *.pth
+
+# Local working files
+frontend/backup_before_hitman360_ui/
+frontend/hitman360_frontend_step1/
+backend/New Text Document.txt
+backend/rohit_registry_candidates.json
 
 # OS and editor files
 .DS_Store
