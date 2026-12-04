@@ -1,0 +1,25 @@
+$gitignorePath = "C:\Users\Yash 8939\HITMAN360\.gitignore"
+
+$entries = @(
+    "backend/.env",
+    "backend/venv/",
+    "__pycache__/",
+    "*.pyc",
+    "datasets/cricsheet/",
+    "datasets/*.zip",
+    "ml_models/"
+)
+
+if (!(Test-Path $gitignorePath)) {
+    New-Item -Path $gitignorePath -ItemType File | Out-Null
+}
+
+$current = Get-Content $gitignorePath -Raw
+
+foreach ($entry in $entries) {
+    if ($current -notmatch [regex]::Escape($entry)) {
+        Add-Content -Path $gitignorePath -Value $entry
+    }
+}
+
+Write-Host "Git ignore configuration completed."

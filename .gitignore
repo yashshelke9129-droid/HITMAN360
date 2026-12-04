@@ -1,0 +1,43 @@
+﻿# Node
+node_modules/
+frontend/node_modules/
+.next/
+frontend/.next/
+out/
+build/
+dist/
+
+# Python
+venv/
+backend/venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Environment secrets
+.env
+.env.local
+.env.production
+.env.development
+backend/.env
+frontend/.env.local
+
+# Datasets and database backups
+datasets/cricsheet/
+datasets/*.zip
+*.dump
+*.backup
+
+# ML binary files
+ml_models/
+*.joblib
+*.pkl
+*.pt
+*.pth
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

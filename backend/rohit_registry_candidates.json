@@ -1,0 +1,425 @@
+{
+  "dataset_directory": "C:\\Users\\Yash 8939\\HITMAN360\\datasets\\cricsheet",
+  "json_files_found": 18688,
+  "unreadable_files": 0,
+  "candidate_count": 6,
+  "candidates": [
+    {
+      "registry_id": "740742ef",
+      "registry_names": [
+        "RG Sharma"
+      ],
+      "strong_aliases": [
+        "RG Sharma"
+      ],
+      "weak_aliases": [],
+      "match_file_count": 791,
+      "team_sheet_match_count": 789,
+      "batter_deliveries": 29119,
+      "non_striker_deliveries": 29107,
+      "bowler_deliveries": 1409,
+      "dismissed_player_occurrences": 729,
+      "sample_files": [
+        "1022353.json",
+        "1022361.json",
+        "1022367.json",
+        "1022373.json",
+        "1022375.json"
+      ]
+    },
+    {
+      "registry_id": "a1cbdeeb",
+      "registry_names": [
+        "Rohit Sharma"
+      ],
+      "strong_aliases": [
+        "Rohit Sharma"
+      ],
+      "weak_aliases": [],
+      "match_file_count": 7,
+      "team_sheet_match_count": 7,
+      "batter_deliveries": 117,
+      "non_striker_deliveries": 153,
+      "bowler_deliveries": 0,
+      "dismissed_player_occurrences": 7,
+      "sample_files": [
+        "1541805.json",
+        "1541808.json",
+        "1541809.json",
+        "1555135.json",
+        "1555136.json"
+      ]
+    },
+    {
+      "registry_id": "94ed3e4b",
+      "registry_names": [
+        "Rohit Sharma"
+      ],
+      "strong_aliases": [
+        "Rohit Sharma"
+      ],
+      "weak_aliases": [],
+      "match_file_count": 5,
+      "team_sheet_match_count": 5,
+      "batter_deliveries": 14,
+      "non_striker_deliveries": 15,
+      "bowler_deliveries": 91,
+      "dismissed_player_occurrences": 1,
+      "sample_files": [
+        "902095.json",
+        "902117.json",
+        "902141.json",
+        "902169.json",
+        "902233.json"
+      ]
+    },
+    {
+      "registry_id": "5d9a1a73",
+      "registry_names": [
+        "R Sharma"
+      ],
+      "strong_aliases": [],
+      "weak_aliases": [
+        "R Sharma"
+      ],
+      "match_file_count": 50,
+      "team_sheet_match_count": 50,
+      "batter_deliveries": 79,
+      "non_striker_deliveries": 63,
+      "bowler_deliveries": 1188,
+      "dismissed_player_occurrences": 15,
+      "sample_files": [
+        "419120.json",
+        "419126.json",
+        "419138.json",
+        "419156.json",
+        "419160.json"
+      ]
+    },
+    {
+      "registry_id": "2278c4ca",
+      "registry_names": [
+        "R Sharma"
+      ],
+      "strong_aliases": [],
+      "weak_aliases": [
+        "R Sharma"
+      ],
+      "match_file_count": 13,
+      "team_sheet_match_count": 13,
+      "batter_deliveries": 128,
+      "non_striker_deliveries": 120,
+      "bowler_deliveries": 32,
+      "dismissed_player_occurrences": 5,
+      "sample_files": [
+        "1418182.json",
+        "1418190.json",
+        "1418195.json",
+        "1418196.json",
+        "1447490.json"
+      ]
+    },
+    {
+      "registry_id": "102bc1f4",
+      "registry_names": [
+        "R Sharma"
+      ],
+      "strong_aliases": [],
+      "weak_aliases": [
+        "R Sharma"
+      ],
+      "match_file_count": 2,
+      "team_sheet_match_count": 2,
+      "batter_deliveries": 11,
+      "non_striker_deliveries": 9,
+      "bowler_deliveries": 0,
+      "dismissed_player_occurrences": 2,
+      "sample_files": [
+        "722667.json",
+        "722687.json"
+      ]
+    }
+  ],
+  "other_names_containing_rohit_or_sharma": {
+    "a sharma": [
+      "A Sharma"
+    ],
+    "abhishek sharma": [
+      "Abhishek Sharma"
+    ],
+    "am rajpurohit": [
+      "AM Rajpurohit"
+    ],
+    "amar sharma": [
+      "Amar Sharma"
+    ],
+    "amit sharma": [
+      "Amit Sharma"
+    ],
+    "ankit sharma": [
+      "Ankit Sharma"
+    ],
+    "ankur sharma": [
+      "Ankur Sharma"
+    ],
+    "ap sharma": [
+      "AP Sharma"
+    ],
+    "aryansh sharma": [
+      "Aryansh Sharma"
+    ],
+    "ashish sharma": [
+      "Ashish Sharma"
+    ],
+    "ashok sharma": [
+      "Ashok Sharma"
+    ],
+    "ashutosh sharma": [
+      "Ashutosh Sharma"
+    ],
+    "bharat sharma": [
+      "Bharat Sharma"
+    ],
+    "bipul sharma": [
+      "Bipul Sharma"
+    ],
+    "bp sharma": [
+      "BP Sharma"
+    ],
+    "brijesh sharma": [
+      "Brijesh Sharma"
+    ],
+    "bs sharma": [
+      "BS Sharma"
+    ],
+    "chinmay sharma": [
+      "Chinmay Sharma"
+    ],
+    "damodaran rohit": [
+      "Damodaran Rohit"
+    ],
+    "dk sharma": [
+      "DK Sharma"
+    ],
+    "gokul sharma": [
+      "Gokul Sharma"
+    ],
+    "h sharma": [
+      "H Sharma"
+    ],
+    "hitesh sharma": [
+      "Hitesh Sharma"
+    ],
+    "i sharma": [
+      "I Sharma"
+    ],
+    "jm sharma": [
+      "JM Sharma"
+    ],
+    "joginder sharma": [
+      "Joginder Sharma"
+    ],
+    "k sharma": [
+      "K Sharma"
+    ],
+    "kartik sharma": [
+      "Kartik Sharma"
+    ],
+    "kk sharma": [
+      "KK Sharma"
+    ],
+    "ks sharma": [
+      "KS Sharma"
+    ],
+    "kshitiz sharma": [
+      "Kshitiz Sharma"
+    ],
+    "kv sharma": [
+      "KV Sharma"
+    ],
+    "lk sharma": [
+      "LK Sharma"
+    ],
+    "ma sharma": [
+      "MA Sharma"
+    ],
+    "manan sharma": [
+      "Manan Sharma"
+    ],
+    "manish sharma": [
+      "Manish Sharma"
+    ],
+    "mm sharma": [
+      "MM Sharma"
+    ],
+    "mohit sharma": [
+      "Mohit Sharma"
+    ],
+    "n a sharma": [
+      "N A Sharma"
+    ],
+    "n sharma": [
+      "N Sharma"
+    ],
+    "nakul sharma": [
+      "Nakul Sharma"
+    ],
+    "neetesh sharma": [
+      "Neetesh Sharma"
+    ],
+    "ns sharma": [
+      "NS Sharma"
+    ],
+    "p sharma": [
+      "P Sharma"
+    ],
+    "r rohit": [
+      "R Rohit"
+    ],
+    "r sharma": [
+      "R Sharma"
+    ],
+    "ra sharma": [
+      "RA Sharma"
+    ],
+    "raghu sharma": [
+      "Raghu Sharma"
+    ],
+    "rahul sharma": [
+      "Rahul Sharma"
+    ],
+    "rajesh sharma": [
+      "Rajesh Sharma"
+    ],
+    "ranjeev sharma": [
+      "Ranjeev Sharma"
+    ],
+    "reyansh sharma": [
+      "Reyansh Sharma"
+    ],
+    "rg sharma": [
+      "RG Sharma"
+    ],
+    "rn sharma": [
+      "RN Sharma"
+    ],
+    "rohit chand": [
+      "Rohit Chand"
+    ],
+    "rohit dahiya": [
+      "Rohit Dahiya"
+    ],
+    "rohit dangwal": [
+      "Rohit Dangwal"
+    ],
+    "rohit dhruw": [
+      "Rohit Dhruw"
+    ],
+    "rohit jhanjhariya": [
+      "Rohit Jhanjhariya"
+    ],
+    "rohit kumar": [
+      "Rohit Kumar"
+    ],
+    "rohit limbu": [
+      "Rohit Limbu"
+    ],
+    "rohit rayudu": [
+      "Rohit Rayudu"
+    ],
+    "rohit shah": [
+      "Rohit Shah"
+    ],
+    "rohit sharma": [
+      "Rohit Sharma"
+    ],
+    "romario sharma": [
+      "Romario Sharma"
+    ],
+    "rp sharma": [
+      "RP Sharma"
+    ],
+    "s sharma": [
+      "S Sharma"
+    ],
+    "sahil sharma": [
+      "Sahil Sharma"
+    ],
+    "sandeep sharma": [
+      "Sandeep Sharma"
+    ],
+    "shivam sharma": [
+      "Shivam Sharma"
+    ],
+    "shubh sharma": [
+      "Shubh Sharma"
+    ],
+    "shubham kamal sharma": [
+      "Shubham Kamal Sharma"
+    ],
+    "shubham sharma": [
+      "Shubham Sharma"
+    ],
+    "siddhant sharma": [
+      "Siddhant Sharma"
+    ],
+    "sidharth sharma": [
+      "Sidharth Sharma"
+    ],
+    "sm sharma": [
+      "SM Sharma"
+    ],
+    "sp sharma": [
+      "SP Sharma"
+    ],
+    "ss sharma": [
+      "SS Sharma"
+    ],
+    "subhash sharma": [
+      "Subhash Sharma"
+    ],
+    "suyash sharma": [
+      "Suyash Sharma"
+    ],
+    "tapan sharma": [
+      "Tapan Sharma"
+    ],
+    "tarun sharma": [
+      "Tarun Sharma"
+    ],
+    "umang sharma": [
+      "Umang Sharma"
+    ],
+    "vijay sharma": [
+      "Vijay Sharma"
+    ],
+    "vishal sharma": [
+      "Vishal Sharma"
+    ],
+    "vivrant sharma": [
+      "Vivrant Sharma"
+    ],
+    "vk sharma": [
+      "VK Sharma"
+    ],
+    "vp sharma": [
+      "VP Sharma"
+    ],
+    "vv sharma": [
+      "VV Sharma"
+    ],
+    "vy sharma": [
+      "VY Sharma"
+    ],
+    "yashpal sharma": [
+      "Yashpal Sharma"
+    ],
+    "yogesh sharma": [
+      "Yogesh Sharma"
+    ],
+    "yr sharma": [
+      "YR Sharma"
+    ]
+  },
+  "note": "Do not import until the registry ID is confirmed. Prefer a candidate with strong_aliases and substantial batter/team-sheet evidence. A weak-only R Sharma match is ambiguous."
+}
