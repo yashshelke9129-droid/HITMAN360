@@ -29,6 +29,12 @@ import {
   BarChart,
   Bar,
 } from "recharts";
+import { HitmanLoader } from "@/components/HitmanLoader";
+import {
+  AreaChartSkeleton,
+  KpiSkeletonGrid,
+  TableSkeleton,
+} from "@/components/DashboardSkeletons";
 
 type FormatName = "All" | "ODI" | "Test" | "T20I" | "T20";
 
@@ -167,8 +173,16 @@ export default function CareerFormatsPage() {
     useState<YearStat[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [minLoaderElapsed, setMinLoaderElapsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMinLoaderElapsed(true), 750);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const showIntroLoader = loading || !minLoaderElapsed;
 
   const loadData = useCallback(async () => {
     setError("");
@@ -305,6 +319,7 @@ export default function CareerFormatsPage() {
 
   return (
     <main className="min-h-screen bg-[#061321] text-white">
+      <HitmanLoader visible={showIntroLoader} statusText="Loading career formats breakdown..." />
       <div className="mx-auto max-w-[1600px] px-5 py-7 lg:px-9">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#19324c] pb-6">
           <div>
@@ -423,9 +438,25 @@ export default function CareerFormatsPage() {
         )}
 
         {loading ? (
-          <div className="rounded-2xl border border-[#1e3a5a] bg-[#0b1b2c] p-12 text-center text-[#9bb2cb]">
-            <RefreshCw className="mx-auto mb-3 animate-spin" />
-            Loading career statistics...
+          <div className="space-y-6">
+            <KpiSkeletonGrid count={4} />
+            <div className="grid gap-6 xl:grid-cols-2">
+              <div className="rounded-2xl border border-[#19324c] bg-[#0b1b2c] p-5">
+                <div className="skeleton mb-4 h-4 w-44" />
+                <div className="h-64">
+                  <AreaChartSkeleton />
+                </div>
+              </div>
+              <div className="rounded-2xl border border-[#19324c] bg-[#0b1b2c] p-5">
+                <div className="skeleton mb-4 h-4 w-44" />
+                <div className="h-64">
+                  <AreaChartSkeleton />
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-[#19324c] bg-[#0b1b2c] p-5">
+              <TableSkeleton rows={5} cols={7} />
+            </div>
           </div>
         ) : (
           <>
@@ -857,7 +888,7 @@ export default function CareerFormatsPage() {
             Source: Cricsheet Men&apos;s JSON · ODC-BY 1.0
           </span>
           <span>
-            HITMAN 360 · Career Intelligence
+            HITMAN 360 · Career Intelligence · By Yash Shelke
           </span>
         </footer>
       </div>

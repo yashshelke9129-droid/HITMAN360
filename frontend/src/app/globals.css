@@ -14,7 +14,16 @@
   --green: #45d6a0;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
@@ -175,8 +184,41 @@ button { cursor: pointer; }
 .notice svg { flex: 0 0 auto; margin-top: 1px; color: #76bdff; }
 .error-banner { margin: 14px 0; padding: 12px 14px; border: 1px solid rgba(255, 173, 92, .22); border-radius: 10px; color: #ffd1a2; background: rgba(135, 77, 24, .13); font-size: 10px; line-height: 1.5; }
 .empty-state { display: grid; place-items: center; min-height: 150px; color: #7188a4; font-size: 10px; text-align: center; }
-.skeleton { border-radius: 8px; background: linear-gradient(90deg, rgba(100,130,163,.08), rgba(100,130,163,.16), rgba(100,130,163,.08)); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
-@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(88, 136, 189, 0.08) 0%,
+    rgba(88, 166, 255, 0.2) 50%,
+    rgba(88, 136, 189, 0.08) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes loader-bar {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(40%); }
+  100% { transform: translateX(220%); }
+}
+.animate-orbit-slow {
+  animation: orbit-spin 7s linear infinite;
+}
+.animate-orbit-reverse {
+  animation: orbit-spin 11s linear infinite reverse;
+}
+.animate-loader-bar {
+  animation: loader-bar 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
 .coming-card { display: flex; align-items: center; gap: 13px; padding: 15px; border: 1px dashed rgba(121, 166, 211, .2); border-radius: 12px; background: rgba(12, 28, 47, .5); }
 .coming-icon { display: grid; flex: 0 0 auto; place-items: center; width: 37px; height: 37px; border: 1px solid rgba(88, 166, 255, .18); border-radius: 10px; color: #73bcff; background: rgba(48, 119, 186, .1); }
 .coming-title { color: #dceafa; font-size: 11px; font-weight: 800; }

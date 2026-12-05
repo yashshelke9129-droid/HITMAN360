@@ -33,6 +33,15 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { HitmanLoader } from "@/components/HitmanLoader";
+import {
+  AreaChartSkeleton,
+  DonutChartSkeleton,
+  InningsListSkeleton,
+  KpiSkeletonGrid,
+  LegendSkeletonList,
+  TableSkeleton,
+} from "@/components/DashboardSkeletons";
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
@@ -309,7 +318,7 @@ function Sidebar({
         </div>
         <div className="sidebar-footer">
           <span>H360 / V1.0</span>
-          <span>LOCAL ENVIRONMENT</span>
+          <span>BY YASH SHELKE</span>
         </div>
       </aside>
     </>
@@ -360,6 +369,7 @@ export default function Home() {
     recentMatches: null,
   });
   const [loading, setLoading] = useState(true);
+  const [minLoaderElapsed, setMinLoaderElapsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [apiErrors, setApiErrors] = useState<string[]>([]);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -424,6 +434,13 @@ export default function Home() {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMinLoaderElapsed(true), 750);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const showIntroLoader = loading || !minLoaderElapsed;
+
   const formats = data.summary?.formats ?? [];
   const yearRows = data.years?.yearly_performance ?? [];
   const competitionRows = data.competitions?.competitions ?? [];
@@ -484,6 +501,7 @@ export default function Home() {
 
   return (
     <div className="app-shell">
+      <HitmanLoader visible={showIntroLoader} statusText="Loading Rohit Sharma career analytics..." />
       <Sidebar
         activeSection={activeSection}
         mobileOpen={mobileOpen}
@@ -560,12 +578,16 @@ export default function Home() {
               </div>
               <span className="text-[9px] font-bold tracking-[.12em] text-slate-500">HISTORICAL COVERAGE</span>
             </div>
-            <div className="kpi-grid">
-              <KpiCard label="Runs recorded" value={loading ? "—" : formatNumber(totals.runs)} detail="Across imported match formats" icon={Activity} />
-              <KpiCard label="Match appearances" value={loading ? "—" : formatNumber(totals.matches)} detail="Matches with recorded player activity" icon={CalendarDays} />
-              <KpiCard label="Centuries" value={loading ? "—" : formatNumber(totals.centuries)} detail={`${formatNumber(totals.fifties)} half-centuries`} icon={Trophy} />
-              <KpiCard label="Batting average" value={loading ? "—" : totals.average.toFixed(2)} detail={`${formatNumber(totals.innings)} recorded batting innings`} icon={Gauge} />
-            </div>
+            {loading && formats.length === 0 ? (
+              <KpiSkeletonGrid count={4} />
+            ) : (
+              <div className="kpi-grid">
+                <KpiCard label="Runs recorded" value={formatNumber(totals.runs)} detail="Across imported match formats" icon={Activity} />
+                <KpiCard label="Match appearances" value={formatNumber(totals.matches)} detail="Matches with recorded player activity" icon={CalendarDays} />
+                <KpiCard label="Centuries" value={formatNumber(totals.centuries)} detail={`${formatNumber(totals.fifties)} half-centuries`} icon={Trophy} />
+                <KpiCard label="Batting average" value={totals.average.toFixed(2)} detail={`${formatNumber(totals.innings)} recorded batting innings`} icon={Gauge} />
+              </div>
+            )}
           </section>
 
           <section className="section-block" id="formats">
@@ -616,7 +638,9 @@ export default function Home() {
                   </select>
                 </div>
                 <div className="chart-wrap">
-                  {yearlyChart.length > 0 ? (
+                  {loading && yearlyChart.length === 0 ? (
+                    <AreaChartSkeleton />
+                  ) : yearlyChart.length > 0 ? (
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={yearlyChart} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                         <defs>
@@ -632,7 +656,7 @@ export default function Home() {
                         <Area type="monotone" dataKey="runs" name="Runs" stroke="#63b4ff" strokeWidth={2.3} fill="url(#runsGradient)" activeDot={{ r: 4, fill: "#a5d7ff", stroke: "#12365a", strokeWidth: 2 }} />
                       </AreaChart>
                     </ResponsiveContainer>
-                  ) : <div className="empty-state">{loading ? "Loading yearly performance…" : "No yearly performance data available."}</div>}
+                  ) : <div className="empty-state">No yearly performance data available.</div>}
                 </div>
               </div>
 
@@ -640,7 +664,9 @@ export default function Home() {
                 <PanelTitle title="Runs by format" subtitle="Share of runs in the imported dataset" />
                 <div className="format-chart-layout">
                   <div className="donut-wrap">
-                    {formatChart.length > 0 ? (
+                    {loading && formatChart.length === 0 ? (
+                      <DonutChartSkeleton />
+                    ) : formatChart.length > 0 ? (
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie data={formatChart} dataKey="runs" nameKey="format" innerRadius={51} outerRadius={75} paddingAngle={4} stroke="none">
@@ -649,16 +675,20 @@ export default function Home() {
                           <Tooltip content={<CustomTooltip />} />
                         </PieChart>
                       </ResponsiveContainer>
-                    ) : <div className="empty-state">{loading ? "Loading…" : "No format data"}</div>}
+                    ) : <div className="empty-state">No format data</div>}
                   </div>
-                  <div className="legend-list">
-                    {formatChart.map((entry) => (
-                      <div className="legend-row" key={entry.format}>
-                        <div className="legend-left"><span className="legend-swatch" style={{ background: entry.color }} /><span>{entry.format}</span></div>
-                        <span className="legend-value">{formatNumber(entry.runs)}</span>
-                      </div>
-                    ))}
-                  </div>
+                  {loading && formatChart.length === 0 ? (
+                    <LegendSkeletonList rows={4} />
+                  ) : (
+                    <div className="legend-list">
+                      {formatChart.map((entry) => (
+                        <div className="legend-row" key={entry.format}>
+                          <div className="legend-left"><span className="legend-swatch" style={{ background: entry.color }} /><span>{entry.format}</span></div>
+                          <span className="legend-value">{formatNumber(entry.runs)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -673,7 +703,9 @@ export default function Home() {
               <span className="section-link">TOP COMPETITIONS</span>
             </div>
             <div className="panel">
-              {sortedCompetitions.length > 0 ? (
+              {loading && sortedCompetitions.length === 0 ? (
+                <TableSkeleton rows={5} cols={7} />
+              ) : sortedCompetitions.length > 0 ? (
                 <div className="data-table-wrap">
                   <table className="data-table">
                     <thead><tr><th>Competition</th><th>Format</th><th>Matches</th><th>Innings</th><th>Runs</th><th>4s</th><th>6s</th></tr></thead>
@@ -692,7 +724,7 @@ export default function Home() {
                     </tbody>
                   </table>
                 </div>
-              ) : <div className="empty-state">{loading ? "Loading competitions…" : "No competition records available."}</div>}
+              ) : <div className="empty-state">No competition records available.</div>}
             </div>
             <div className="notice mt-3"><Info size={14} /><span>The T20 category can include franchise and domestic T20 competitions; it should not be interpreted as IPL-only statistics. Competition coverage depends on the source archive.</span></div>
           </section>
@@ -702,7 +734,9 @@ export default function Home() {
               <div className="panel">
                 <PanelTitle title="Highest batting innings" subtitle="Top innings in the imported Cricsheet records" />
                 <div className="innings-list">
-                  {topInnings.length > 0 ? topInnings.slice(0, 7).map((row, index) => (
+                  {loading && topInnings.length === 0 ? (
+                    <InningsListSkeleton rows={5} />
+                  ) : topInnings.length > 0 ? topInnings.slice(0, 7).map((row, index) => (
                     <div className="innings-row" key={`${row.match_id}-${row.innings_number}`}>
                       <div className="innings-rank">{String(index + 1).padStart(2, "0")}</div>
                       <div className="min-w-0">
@@ -711,14 +745,16 @@ export default function Home() {
                       </div>
                       <div className="innings-score">{row.runs}{row.is_not_out ? "*" : ""}<small>SR {num(row.strike_rate).toFixed(1)}</small></div>
                     </div>
-                  )) : <div className="empty-state">{loading ? "Loading top innings…" : "No innings available."}</div>}
+                  )) : <div className="empty-state">No innings available.</div>}
                 </div>
               </div>
 
               <div className="panel">
                 <PanelTitle title="Recent match archive" subtitle="Latest matches in the available dataset" />
                 <div className="innings-list">
-                  {recentMatches.length > 0 ? recentMatches.slice(0, 7).map((match) => (
+                  {loading && recentMatches.length === 0 ? (
+                    <InningsListSkeleton rows={5} />
+                  ) : recentMatches.length > 0 ? recentMatches.slice(0, 7).map((match) => (
                     <div className="innings-row" key={match.match_id}>
                       <div className="innings-rank"><CalendarDays size={14} /></div>
                       <div className="min-w-0">
@@ -727,7 +763,7 @@ export default function Home() {
                       </div>
                       <div className="text-right"><span className="format-tag">{match.match_format}</span><small className="mt-2 block max-w-[115px] truncate text-[8px] text-slate-500">{match.competition || "Competition"}</small></div>
                     </div>
-                  )) : <div className="empty-state">{loading ? "Loading matches…" : "No match records available."}</div>}
+                  )) : <div className="empty-state">No match records available.</div>}
                 </div>
               </div>
             </div>
@@ -752,7 +788,7 @@ export default function Home() {
           <div className="notice mt-6"><ShieldCheck size={14} /><span>Data note: Dashboard values are computed from the currently imported Cricsheet Men&apos;s JSON records. Coverage may be incomplete for Rohit Sharma&apos;s full international, IPL and domestic career. Treat these as source-coverage statistics until cross-verified.</span></div>
 
           <footer className="footer">
-            <span>HITMAN 360 · ROHIT SHARMA CAREER INTELLIGENCE</span>
+            <span>HITMAN 360 · ROHIT SHARMA CAREER INTELLIGENCE · BY YASH SHELKE</span>
             <span>DATA SOURCE: CRICSHEET MEN&apos;S JSON · ODC-BY 1.0 ATTRIBUTION REQUIRED</span>
           </footer>
         </div>
