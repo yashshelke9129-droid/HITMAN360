@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, BarChart3, Check, Plus, Search, Trash2, Users } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com").replace(/\/$/, "");
 const formats = ["All", "ODI", "Test", "T20I", "T20", "First-class", "List A"];
@@ -56,8 +56,8 @@ export default function PlayerComparisonPage() {
       }
       setSearching(true);
       try {
-        const response = await fetch(\`\${API}/api/players/search?q=\${encodeURIComponent(query.trim())}&limit=15\`, { cache: "no-store" });
-        if (!response.ok) throw new Error(\`Player search failed (\${response.status})\`);
+        const response = await fetch(`${API}/api/players/search?q=${encodeURIComponent(query.trim())}&limit=15`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`Player search failed (${response.status})`);
         const payload = await response.json();
         if (active) setResults(payload.players ?? []);
       } catch (exception) {
@@ -74,7 +74,7 @@ export default function PlayerComparisonPage() {
 
   useEffect(() => {
     let active = true;
-    fetch(\`\${API}/api/players/search?q=Rohit%20Sharma&limit=5\`, { cache: "no-store" })
+    fetch(`${API}/api/players/search?q=Rohit%20Sharma&limit=5`, { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not load the default player profile.");
         return response.json();
@@ -100,9 +100,9 @@ export default function PlayerComparisonPage() {
       try {
         const params = new URLSearchParams({ player_ids: selected.map((player) => player.player_id).join(",") });
         if (format !== "All") params.set("format", format);
-        const response = await fetch(\`\${API}/api/players/compare?\${params.toString()}\`, { cache: "no-store" });
+        const response = await fetch(`${API}/api/players/compare?${params.toString()}`, { cache: "no-store" });
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload.detail || \`Comparison failed (\${response.status})\`);
+        if (!response.ok) throw new Error(payload.detail || `Comparison failed (${response.status})`);
         if (active) setComparison(payload.players ?? []);
       } catch (exception) {
         if (active) setError(exception instanceof Error ? exception.message : "Comparison could not be loaded.");
@@ -171,7 +171,7 @@ export default function PlayerComparisonPage() {
               {selected.map((player) => (
                 <div key={player.player_id} className="flex items-center justify-between rounded-xl border border-sky-300/15 bg-sky-300/5 px-3 py-2.5">
                   <span className="min-w-0"><strong className="block truncate text-sm">{player.full_name}</strong><small className="text-xs text-slate-500">{player.country || "Player"}</small></span>
-                  <button onClick={() => setSelected((current) => current.filter((item) => item.player_id !== player.player_id))} aria-label={\`Remove \${player.full_name}\`} className="rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-rose-300"><Trash2 size={15}/></button>
+                  <button onClick={() => setSelected((current) => current.filter((item) => item.player_id !== player.player_id))} aria-label={`Remove ${player.full_name}`} className="rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-rose-300"><Trash2 size={15}/></button>
                 </div>
               ))}
               {!selected.length && <p className="text-xs text-slate-500">Search and add at least two players to compare.</p>}

@@ -6,7 +6,7 @@ import { Activity, ArrowLeft, Crosshair, Target } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com").replace(/\/$/, "");
-const formats = ["T20I", "T20", "ODI", "List A", "Test"];
+const formats = ["T20I", "T20", "ODI", "List A"];
 
 type Outcome = { outcome: string; deliveries: number; batter_runs: number; share_percent: number };
 type Phase = { phase: string; deliveries: number; batter_runs: number; average_batter_runs_per_delivery: number; scoring_fours: number; scoring_sixes: number };
@@ -27,8 +27,8 @@ export default function ScoringLabPage() {
       setLoading(true);setError("");
       try {
         const [a,b]=await Promise.all([
-          fetch(\`\${API}/api/career/scoring-outcomes?format=\${encodeURIComponent(format)}\`,{cache:"no-store"}),
-          fetch(\`\${API}/api/career/scoring-phases?format=\${encodeURIComponent(format)}\`,{cache:"no-store"})
+          fetch(`${API}/api/career/scoring-outcomes?format=${encodeURIComponent(format)}`,{cache:"no-store"}),
+          fetch(`${API}/api/career/scoring-phases?format=${encodeURIComponent(format)}`,{cache:"no-store"})
         ]);
         const [aj,bj]=await Promise.all([a.json(),b.json()]);
         if(!a.ok||!b.ok) throw new Error(aj.detail||bj.detail||"Scoring data could not be loaded.");
