@@ -208,12 +208,12 @@ This project is an independent analytics application and is not affiliated with 
 
 ## Engineering hardening added
 
-- A canonical, idempotent PostgreSQL schema bootstrap is stored in \`backend/migrations/001_initial_schema.sql\`.
-- \`backend/migrate.py\` applies ordered SQL migrations transactionally, stores SHA-256 checksums, and rejects edits to previously applied migrations.
+- A canonical, idempotent PostgreSQL schema bootstrap is stored in `backend/migrations/001_initial_schema.sql`.
+- `backend/migrate.py` applies ordered SQL migrations transactionally, stores SHA-256 checksums, and rejects edits to previously applied migrations.
 - FastAPI applies pending migrations at application startup; the same runner is available for local setup and deployment operations.
-- \`backend/analytics_math.py\` implements independently testable score-distribution, dispersion, not-out-aware batting-average, boundary-share and rolling-form calculations.
-- \`backend/tests/test_analytics_math.py\` covers empty datasets, not-out denominator handling, distribution/quantile calculations and chronological rolling-form aggregation.
-- GitHub Actions runs Python compilation and unit tests plus the Next.js production build on pushes and pull requests to \`main\`.
+- `backend/analytics_math.py` implements independently testable score-distribution, dispersion, not-out-aware batting-average, boundary-share and rolling-form calculations.
+- `backend/tests/test_analytics_math.py` covers empty datasets, not-out denominator handling, distribution/quantile calculations and chronological rolling-form aggregation.
+- GitHub Actions runs Python compilation and unit tests plus the Next.js production build on pushes and pull requests to `main`.
 - The dashboard now includes a Data Quality & Coverage audit and a Performance Lab, and exposes corresponding API endpoints.
 
 ## Remaining limitations (explicit, not hidden)
@@ -229,12 +229,12 @@ This project is an independent analytics application and is not affiliated with 
 
 From the repository root:
 
-1. Configure \`backend/.env\` using \`backend/.env.example\`.
-2. Create an empty PostgreSQL database named \`hitman360\`.
-3. Run \`python migrate.py\` from \`backend/\`.
-4. Download and extract the Cricsheet men's JSON archive into \`datasets/cricsheet/\`.
-5. Run \`python import_cricsheet.py --dry-run\`, review the candidate count, then run the import.
-6. Run \`python -m pip install -r requirements.txt pytest\` and \`pytest -q\` from \`backend/\`.
+1. Configure `backend/.env` using `backend/.env.example`.
+2. Create an empty PostgreSQL database named `hitman360`.
+3. Run `python migrate.py` from `backend/`.
+4. Download and extract the Cricsheet men's JSON archive into `datasets/cricsheet/`.
+5. Run `python import_cricsheet.py --dry-run`, review the candidate count, then run the import.
+6. Run `python -m pip install -r requirements.txt pytest` and `pytest -q` from `backend/`.
 7. Start FastAPI and the Next.js frontend using the commands above.
 
 The dashboard's Data Quality & Coverage module reports the actual source range and current checks. The Performance Lab reports observed score distributions and rolling form. Neither module extrapolates unseen matches or labels descriptive statistics as AI.

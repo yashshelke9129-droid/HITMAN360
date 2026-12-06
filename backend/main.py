@@ -1458,7 +1458,25 @@ def analytics_coverage():
                   AND NOT EXISTS (
                       SELECT 1 FROM innings i WHERE i.match_id = m.match_id
                   )
-            ) AS matches_without_innings
+            ) AS matches_without_innings,
+            (
+                SELECT COUNT(*)
+                FROM (
+                    SELECT
+                        i.innings_id,
+                        i.total_runs,
+                        i.extras,
+                        COALESCE(SUM(d.total_runs), 0) AS delivery_runs
+                    FROM innings i
+                    JOIN matches m ON m.match_id = i.match_id
+                    LEFT JOIN deliveries d ON d.innings_id = i.innings_id
+                    WHERE m.source_id = :source_id
+                    GROUP BY i.innings_id, i.total_runs, i.extras
+                    HAVING
+                        (i.total_runs - COALESCE(SUM(d.total_runs), 0)) < 0
+                        OR (i.total_runs - COALESCE(SUM(d.total_runs), 0)) > i.extras
+                ) scorecard_mismatches
+            ) AS innings_scorecard_mismatches
         """,
         params,
     ) or {}
@@ -1498,6 +1516,13 @@ def analytics_coverage():
             "count": int(quality.get("matches_without_innings") or 0),
             "severity": "warning",
             "detail": "Matches with no imported innings. Review source completeness for these records.",
+        },
+        {
+            "key": "innings_scorecard_mismatches",
+            "label": "Innings score reconciliation",
+            "count": int(quality.get("innings_scorecard_mismatches") or 0),
+            "severity": "error",
+            "detail": "Innings totals should reconcile to delivery totals, allowing only penalty runs included in extras.",
         },
     ]
     for check in checks:

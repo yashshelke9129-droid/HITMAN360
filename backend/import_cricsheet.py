@@ -106,6 +106,7 @@ def get_connection() -> psycopg.Connection:
         dbname=os.environ["DB_NAME"],
         user=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
+        sslmode=os.getenv("DB_SSLMODE") or "prefer",
         connect_timeout=10,
         application_name="HITMAN360_Cricsheet_Importer",
     )

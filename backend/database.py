@@ -37,12 +37,16 @@ DATABASE_URL = URL.create(
     database=os.getenv("DB_NAME"),
 )
 
+connect_args = {"connect_timeout": 10}
+if os.getenv("DB_SSLMODE"):
+    connect_args["sslmode"] = os.environ["DB_SSLMODE"]
+
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
     pool_size=5,
     max_overflow=10,
-    connect_args={"connect_timeout": 10},
+    connect_args=connect_args,
 )
 
 SessionLocal = sessionmaker(
