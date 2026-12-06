@@ -142,6 +142,12 @@ def api_information():
             "/api/career/years",
             "/api/career/top-innings",
             "/api/matches/recent",
+            "/api/players/search",
+            "/api/players/compare",
+            "/api/matches/archive",
+            "/api/career/venues",
+            "/api/career/scoring-outcomes",
+            "/api/career/scoring-phases",
             "/docs",
         ]
     }
@@ -847,3 +853,447 @@ def recent_matches(
         "player": PLAYER_NAME,
         "matches": records
     })
+
+
+# =========================================================
+# EXTENDED PLAYER INTELLIGENCE
+# =========================================================
+
+@app.get("/api/players/search")
+def player_search(
+    q: str = Query(..., min_length=2, max_length=80),
+    limit: int = Query(default=12, ge=2, le=30),
+):
+    """Search players who have innings statistics in the imported source coverage."""
+    term = f"%{q.strip()}%"
+    records = fetch_all(
+        """
+        SELECT
+            p.player_id,
+            COALESCE(NULLIF(p.display_name, ''), p.full_name) AS full_name,
+            p.country,
+            p.batting_style,
+            p.playing_role,
+            COUNT(DISTINCT m.match_id) AS recorded_matches
+        FROM players p
+        JOIN player_innings_stats pis ON pis.player_id = p.player_id
+        JOIN innings i ON i.innings_id = pis.innings_id
+        JOIN matches m ON m.match_id = i.match_id
+        JOIN data_sources ds ON ds.source_id = m.source_id
+        WHERE ds.source_name = :source_name
+          AND (
+              p.full_name ILIKE :term
+              OR COALESCE(p.display_name, '') ILIKE :term
+          )
+        GROUP BY p.player_id, p.full_name, p.display_name,
+                 p.country, p.batting_style, p.playing_role
+        ORDER BY
+            CASE
+                WHEN LOWER(p.full_name) = LOWER(:exact) THEN 0
+                WHEN LOWER(COALESCE(p.display_name, '')) = LOWER(:exact) THEN 1
+                ELSE 2
+            END,
+            recorded_matches DESC,
+            full_name
+        LIMIT :limit
+        """,
+        {
+            "source_name": SOURCE_NAME,
+            "term": term,
+            "exact": q.strip(),
+            "limit": limit,
+        },
+    )
+    return response({
+        "query": q.strip(),
+        "players": records,
+        "source_note": (
+            "Search results are limited to players represented in matches "
+            "available in the imported Cricsheet archive."
+        ),
+    })
+
+
+@app.get("/api/players/compare")
+def compare_players(
+    player_ids: str = Query(..., min_length=3, max_length=100),
+    match_format: Optional[str] = Query(default=None, alias="format"),
+):
+    """Compare 2–4 players using the same imported Cricsheet match coverage."""
+    validate_format(match_format)
+    try:
+        ids = list(dict.fromkeys(int(value.strip()) for value in player_ids.split(",") if value.strip()))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="player_ids must be comma-separated numeric IDs.")
+
+    if len(ids) < 2 or len(ids) > 4 or any(value <= 0 for value in ids):
+        raise HTTPException(status_code=400, detail="Select between two and four valid players.")
+
+    params = {"source_name": SOURCE_NAME}
+    placeholders = []
+    for index, player_id in enumerate(ids):
+        key = f"player_id_{index}"
+        params[key] = player_id
+        placeholders.append(f":{key}")
+
+    format_filter = prepare_format_filter(match_format, "m.match_format", params)
+    query = f"""
+        SELECT
+            p.player_id,
+            COALESCE(NULLIF(p.display_name, ''), p.full_name) AS full_name,
+            p.country,
+            COUNT(DISTINCT m.match_id) AS matches,
+            COUNT(*) FILTER (WHERE pis.batting_position IS NOT NULL) AS innings,
+            COALESCE(SUM(pis.runs) FILTER (WHERE pis.batting_position IS NOT NULL), 0) AS runs,
+            COALESCE(SUM(pis.balls_faced) FILTER (WHERE pis.batting_position IS NOT NULL), 0) AS balls_faced,
+            COALESCE(SUM(pis.fours) FILTER (WHERE pis.batting_position IS NOT NULL), 0) AS fours,
+            COALESCE(SUM(pis.sixes) FILTER (WHERE pis.batting_position IS NOT NULL), 0) AS sixes,
+            COUNT(*) FILTER (
+                WHERE pis.batting_position IS NOT NULL
+                  AND pis.is_not_out = false
+            ) AS dismissals,
+            COUNT(*) FILTER (
+                WHERE pis.batting_position IS NOT NULL
+                  AND pis.is_not_out = true
+            ) AS not_outs,
+            COALESCE(MAX(pis.runs) FILTER (WHERE pis.batting_position IS NOT NULL), 0) AS highest_score,
+            COUNT(*) FILTER (
+                WHERE pis.batting_position IS NOT NULL AND pis.runs >= 100
+            ) AS centuries,
+            COUNT(*) FILTER (
+                WHERE pis.batting_position IS NOT NULL AND pis.runs BETWEEN 50 AND 99
+            ) AS fifties,
+            COALESCE(SUM(pis.wickets), 0) AS wickets,
+            ROUND(
+                COALESCE(SUM(pis.runs) FILTER (WHERE pis.batting_position IS NOT NULL), 0)::numeric
+                / NULLIF(COUNT(*) FILTER (
+                    WHERE pis.batting_position IS NOT NULL AND pis.is_not_out = false
+                ), 0),
+                2
+            ) AS batting_average,
+            ROUND(
+                100.0 * COALESCE(SUM(pis.runs) FILTER (WHERE pis.batting_position IS NOT NULL), 0)
+                / NULLIF(SUM(pis.balls_faced) FILTER (WHERE pis.batting_position IS NOT NULL), 0),
+                2
+            ) AS strike_rate
+        FROM players p
+        JOIN player_innings_stats pis ON pis.player_id = p.player_id
+        JOIN innings i ON i.innings_id = pis.innings_id
+        JOIN matches m ON m.match_id = i.match_id
+        JOIN data_sources ds ON ds.source_id = m.source_id
+        WHERE p.player_id IN ({", ".join(placeholders)})
+          AND ds.source_name = :source_name
+          {format_filter}
+        GROUP BY p.player_id, p.full_name, p.display_name, p.country
+        ORDER BY runs DESC, full_name
+    """
+    records = fetch_all(query, params)
+    found_ids = {int(row["player_id"]) for row in records}
+    missing = [value for value in ids if value not in found_ids]
+    if missing:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No comparison statistics found for player IDs: {missing}",
+        )
+
+    return response({
+        "players": records,
+        "format": match_format or "All formats",
+        "source": SOURCE_NAME,
+        "coverage_note": (
+            "All selected players are compared only within the same imported match archive. "
+            "This is not a complete official career comparison for every player."
+        ),
+    })
+
+
+# =========================================================
+# SEARCHABLE MATCH ARCHIVE
+# =========================================================
+
+@app.get("/api/matches/archive")
+def match_archive(
+    match_format: Optional[str] = Query(default=None, alias="format"),
+    season: Optional[str] = Query(default=None, min_length=1, max_length=30),
+    q: Optional[str] = Query(default=None, min_length=1, max_length=100),
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=10000),
+):
+    """Return a filterable archive of matches containing Rohit Sharma."""
+    validate_format(match_format)
+    params = {
+        "registry_id": PLAYER_REGISTRY_ID,
+        "source_name": SOURCE_NAME,
+        "limit": limit,
+        "offset": offset,
+    }
+    filters = []
+    if match_format:
+        params["match_format"] = match_format
+        filters.append("m.match_format = :match_format")
+    if season:
+        params["season"] = f"%{season.strip()}%"
+        filters.append("CAST(m.season AS TEXT) ILIKE :season")
+    if q:
+        params["search"] = f"%{q.strip()}%"
+        filters.append("""
+            (
+                COALESCE(ta.team_name, '') ILIKE :search
+                OR COALESCE(tb.team_name, '') ILIKE :search
+                OR COALESCE(c.competition_name, '') ILIKE :search
+                OR COALESCE(v.venue_name, '') ILIKE :search
+                OR COALESCE(v.city, '') ILIKE :search
+                OR COALESCE(m.result_description, '') ILIKE :search
+                OR CAST(m.season AS TEXT) ILIKE :search
+            )
+        """)
+    filter_sql = " AND ".join(filters)
+    if filter_sql:
+        filter_sql = " AND " + filter_sql
+
+    from_sql = """
+        FROM matches m
+        JOIN data_sources ds ON ds.source_id = m.source_id
+        JOIN innings i ON i.match_id = m.match_id
+        JOIN player_innings_stats pis ON pis.innings_id = i.innings_id
+        JOIN players p ON p.player_id = pis.player_id
+        LEFT JOIN competitions c ON c.competition_id = m.competition_id
+        LEFT JOIN venues v ON v.venue_id = m.venue_id
+        LEFT JOIN teams ta ON ta.team_id = m.team_a_id
+        LEFT JOIN teams tb ON tb.team_id = m.team_b_id
+        LEFT JOIN teams tw ON tw.team_id = m.winner_id
+        WHERE p.cricsheet_id = :registry_id
+          AND ds.source_name = :source_name
+    """
+
+    count_row = fetch_one(
+        f"""
+        SELECT COUNT(DISTINCT m.match_id) AS total
+        {from_sql}
+        {filter_sql}
+        """,
+        params,
+    )
+    records = fetch_all(
+        f"""
+        SELECT DISTINCT
+            m.match_id,
+            m.source_match_id,
+            m.match_date,
+            m.match_format,
+            m.season,
+            c.competition_name AS competition,
+            v.venue_name AS venue,
+            v.city,
+            ta.team_name AS team_a,
+            tb.team_name AS team_b,
+            tw.team_name AS winner,
+            m.result_description,
+            m.match_status
+        {from_sql}
+        {filter_sql}
+        ORDER BY m.match_date DESC, m.match_id DESC
+        LIMIT :limit OFFSET :offset
+        """,
+        params,
+    )
+    return response({
+        "total": int((count_row or {}).get("total") or 0),
+        "limit": limit,
+        "offset": offset,
+        "matches": records,
+        "coverage_note": (
+            "This archive contains matches with Rohit Sharma activity that are "
+            "present in the imported Cricsheet dataset."
+        ),
+    })
+
+
+# =========================================================
+# VENUE INTELLIGENCE
+# =========================================================
+
+@app.get("/api/career/venues")
+def venue_analysis(
+    match_format: Optional[str] = Query(default=None, alias="format"),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    validate_format(match_format)
+    params = {
+        "registry_id": PLAYER_REGISTRY_ID,
+        "source_name": SOURCE_NAME,
+        "limit": limit,
+    }
+    format_filter = prepare_format_filter(match_format, "m.match_format", params)
+    records = fetch_all(
+        f"""
+        SELECT
+            COALESCE(v.venue_name, 'Venue not recorded') AS venue,
+            v.city,
+            m.match_format,
+            COUNT(DISTINCT m.match_id) AS matches,
+            COUNT(DISTINCT i.innings_id) FILTER (
+                WHERE pis.batting_position IS NOT NULL
+            ) AS batting_innings,
+            COALESCE(SUM(pis.runs) FILTER (
+                WHERE pis.batting_position IS NOT NULL
+            ), 0) AS runs,
+            COALESCE(SUM(pis.fours) FILTER (
+                WHERE pis.batting_position IS NOT NULL
+            ), 0) AS fours,
+            COALESCE(SUM(pis.sixes) FILTER (
+                WHERE pis.batting_position IS NOT NULL
+            ), 0) AS sixes,
+            ROUND(
+                COALESCE(SUM(pis.runs) FILTER (
+                    WHERE pis.batting_position IS NOT NULL
+                ), 0)::numeric
+                / NULLIF(COUNT(*) FILTER (
+                    WHERE pis.batting_position IS NOT NULL
+                      AND pis.is_not_out = false
+                ), 0),
+                2
+            ) AS batting_average
+        FROM players p
+        JOIN player_innings_stats pis ON pis.player_id = p.player_id
+        JOIN innings i ON i.innings_id = pis.innings_id
+        JOIN matches m ON m.match_id = i.match_id
+        JOIN data_sources ds ON ds.source_id = m.source_id
+        LEFT JOIN venues v ON v.venue_id = m.venue_id
+        WHERE p.cricsheet_id = :registry_id
+          AND ds.source_name = :source_name
+          {format_filter}
+        GROUP BY v.venue_name, v.city, m.match_format
+        ORDER BY runs DESC, matches DESC
+        LIMIT :limit
+        """,
+        params,
+    )
+    return response({
+        "venues": records,
+        "format": match_format or "All formats",
+        "source": SOURCE_NAME,
+    })
+
+
+# =========================================================
+# BALL-BY-BALL SCORING LAB (NO SPATIAL COORDINATES CLAIMED)
+# =========================================================
+
+@app.get("/api/career/scoring-outcomes")
+def scoring_outcomes(
+    match_format: Optional[str] = Query(default=None, alias="format"),
+):
+    validate_format(match_format)
+    params = {
+        "registry_id": PLAYER_REGISTRY_ID,
+        "source_name": SOURCE_NAME,
+    }
+    format_filter = prepare_format_filter(match_format, "m.match_format", params)
+    records = fetch_all(
+        f"""
+        SELECT
+            CASE
+                WHEN d.batter_runs IN (0, 1, 2, 3, 4, 6) THEN CAST(d.batter_runs AS TEXT)
+                ELSE 'Other'
+            END AS outcome,
+            COUNT(*) AS deliveries,
+            COALESCE(SUM(d.batter_runs), 0) AS batter_runs,
+            ROUND(
+                100.0 * COUNT(*)::numeric
+                / NULLIF(SUM(COUNT(*)) OVER (), 0),
+                2
+            ) AS share_percent
+        FROM deliveries d
+        JOIN players p ON p.player_id = d.batter_id
+        JOIN innings i ON i.innings_id = d.innings_id
+        JOIN matches m ON m.match_id = i.match_id
+        JOIN data_sources ds ON ds.source_id = m.source_id
+        WHERE p.cricsheet_id = :registry_id
+          AND ds.source_name = :source_name
+          {format_filter}
+        GROUP BY outcome
+        ORDER BY
+            CASE outcome
+                WHEN '0' THEN 1
+                WHEN '1' THEN 2
+                WHEN '2' THEN 3
+                WHEN '3' THEN 4
+                WHEN '4' THEN 5
+                WHEN '6' THEN 6
+                ELSE 7
+            END
+        """,
+        params,
+    )
+    return response({
+        "player": PLAYER_NAME,
+        "outcomes": records,
+        "format": match_format or "All formats",
+        "source": SOURCE_NAME,
+        "note": (
+            "Cricsheet delivery records provide scoring outcomes but not reliable "
+            "physical shot coordinates. This endpoint does not infer a wagon wheel."
+        ),
+    })
+
+
+@app.get("/api/career/scoring-phases")
+def scoring_phases(
+    match_format: str = Query(default="T20I", alias="format"),
+):
+    validate_format(match_format)
+    limited_overs = {"T20", "T20I", "ODI", "List A"}
+    if match_format not in limited_overs:
+        raise HTTPException(
+            status_code=400,
+            detail="Scoring phases are available only for T20, T20I, ODI and List A records.",
+        )
+    params = {
+        "registry_id": PLAYER_REGISTRY_ID,
+        "source_name": SOURCE_NAME,
+        "match_format": match_format,
+    }
+    records = fetch_all(
+        """
+        SELECT
+            m.match_format,
+            CASE
+                WHEN m.match_format IN ('T20', 'T20I') AND d.over_number <= 6 THEN 'Powerplay'
+                WHEN m.match_format IN ('T20', 'T20I') AND d.over_number <= 15 THEN 'Middle'
+                WHEN m.match_format IN ('ODI', 'List A') AND d.over_number <= 10 THEN 'Powerplay'
+                WHEN m.match_format IN ('ODI', 'List A') AND d.over_number <= 40 THEN 'Middle'
+                ELSE 'Death'
+            END AS phase,
+            COUNT(*) AS deliveries,
+            COALESCE(SUM(d.batter_runs), 0) AS batter_runs,
+            ROUND(AVG(d.batter_runs)::numeric, 2) AS average_batter_runs_per_delivery,
+            COUNT(*) FILTER (WHERE d.batter_runs = 4) AS scoring_fours,
+            COUNT(*) FILTER (WHERE d.batter_runs = 6) AS scoring_sixes
+        FROM deliveries d
+        JOIN players p ON p.player_id = d.batter_id
+        JOIN innings i ON i.innings_id = d.innings_id
+        JOIN matches m ON m.match_id = i.match_id
+        JOIN data_sources ds ON ds.source_id = m.source_id
+        WHERE p.cricsheet_id = :registry_id
+          AND ds.source_name = :source_name
+          AND m.match_format = :match_format
+        GROUP BY m.match_format, phase
+        ORDER BY CASE phase
+            WHEN 'Powerplay' THEN 1
+            WHEN 'Middle' THEN 2
+            ELSE 3
+        END
+        """,
+        params,
+    )
+    return response({
+        "player": PLAYER_NAME,
+        "format": match_format,
+        "phases": records,
+        "note": (
+            "Powerplay, middle and death phases use over-number bands for the selected "
+            "limited-overs format. They are not ball-tracking or shot-location data."
+        ),
+    })
+
