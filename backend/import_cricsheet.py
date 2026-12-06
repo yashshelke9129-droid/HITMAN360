@@ -106,6 +106,7 @@ def get_connection() -> psycopg.Connection:
         dbname=os.environ["DB_NAME"],
         user=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
+        sslmode=os.getenv("DB_SSLMODE") or "prefer",
         connect_timeout=10,
         application_name="HITMAN360_Cricsheet_Importer",
     )
@@ -1036,6 +1037,25 @@ def main() -> int:
     files_to_import = matching_files
     if args.limit_matches is not None:
         files_to_import = matching_files[: args.limit_matches]
+
+    # Render executes this importer during the build, before the API starts.
+    # Apply the same schema migrations here so a new database is ready before
+    # the first insert. The dry-run path intentionally remains database-free.
+    try:
+        load_environment()
+        from migrate import run_migrations
+
+        applied_migrations = run_migrations()
+        print(
+            "Database schema ready; migrations applied: "
+            + (", ".join(applied_migrations) if applied_migrations else "none")
+        )
+    except Exception as exc:
+        print(
+            f"DATABASE MIGRATION FAILED: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return 1
 
     inserted = {
         "players": 0,

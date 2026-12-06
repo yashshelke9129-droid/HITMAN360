@@ -83,6 +83,8 @@ The backend exposes these principal routes:
 | `GET /api/career/years` | Year-wise performance |
 | `GET /api/career/top-innings` | Highest innings |
 | `GET /api/matches/recent` | Recent imported matches |
+| `GET /api/analytics/coverage` | Source coverage inventory, ingestion status and data-quality checks |
+| `GET /api/analytics/advanced` | Score distribution, dispersion, format profile and rolling ten-innings form |
 
 When the backend is running locally, interactive API documentation is available at `http://127.0.0.1:8000/docs`.
 
@@ -109,7 +111,7 @@ DB_PASSWORD=your_local_password
 
 Do not commit `backend/.env` or real credentials.
 
-**Database setup limitation:** the current repository does not include a complete standalone schema/migration bootstrap for a brand-new empty database. The tables expected by the API and importer must be provisioned before ingestion and API queries can run. This is a reproducibility item to address in a future project update.
+**Database setup:** the repository now includes a versioned PostgreSQL schema migration. Run `python migrate.py` from the `backend` folder before importing. The full importer also applies pending migrations before its first database write (while `--dry-run` remains database-free), and the API applies pending migrations during startup. Migration files are checksummed and previously applied migrations must not be edited.
 
 ### 3. Install backend dependencies
 
@@ -204,10 +206,35 @@ Match data is sourced from **Cricsheet Men's JSON** and is published under the *
 
 This project is an independent analytics application and is not affiliated with or endorsed by Rohit Sharma, the BCCI, or Cricsheet.
 
-## Current limitations and next engineering steps
+## Engineering hardening added
 
-- Add a versioned database schema and migration/bootstrap workflow so a clean local database can be created reproducibly.
-- Add automated API and data-ingestion integration tests using a disposable test database.
-- Surface import coverage and last-updated timestamps directly in the dashboard.
-- Continue validating scorecard calculations against independent scorecards for representative matches.
-- Expand data-source coverage only where reliable source records and licensing permit it.
+- A canonical, idempotent PostgreSQL schema bootstrap is stored in `backend/migrations/001_initial_schema.sql`.
+- `backend/migrate.py` applies ordered SQL migrations transactionally, stores SHA-256 checksums, and rejects edits to previously applied migrations.
+- FastAPI applies pending migrations at application startup; the same runner is available for local setup and deployment operations.
+- `backend/analytics_math.py` implements independently testable score-distribution, dispersion, not-out-aware batting-average, boundary-share and rolling-form calculations.
+- `backend/tests/test_analytics_math.py` covers empty datasets, not-out denominator handling, distribution/quantile calculations and chronological rolling-form aggregation.
+- GitHub Actions runs Python compilation and unit tests plus the Next.js production build on pushes and pull requests to `main`.
+- The dashboard now includes a Data Quality & Coverage audit and a Performance Lab, and exposes corresponding API endpoints.
+
+## Remaining limitations (explicit, not hidden)
+
+- Cricsheet coverage is not guaranteed to include every international, IPL, franchise or domestic match in a player's career. Dashboard totals remain source-scoped.
+- A completeness percentage is intentionally not displayed. It cannot be calculated responsibly without an independent, authoritative inventory of all expected matches for the relevant player and formats.
+- Current data-quality checks are database-level integrity checks. They do not replace manual scorecard reconciliation against official scorecards for representative matches.
+- Performance Lab metrics are descriptive statistics, not machine-learning predictions. A predictive model should only be added after defining a target, feature availability at prediction time, a time-based train/test split, baseline metrics and leakage controls.
+- Cricsheet does not provide physical shot coordinates for a true wagon wheel. HITMAN 360 does not fabricate spatial shot locations.
+- A clean database can now be created from the committed schema, but the source dataset itself must still be downloaded separately and its ODC-BY 1.0 attribution retained.
+
+## Quality and analytics workflow
+
+From the repository root:
+
+1. Configure `backend/.env` using `backend/.env.example`.
+2. Create an empty PostgreSQL database named `hitman360`.
+3. Run `python migrate.py` from `backend/`.
+4. Download and extract the Cricsheet men's JSON archive into `datasets/cricsheet/`.
+5. Run `python import_cricsheet.py --dry-run`, review the candidate count, then run the import.
+6. Run `python -m pip install -r requirements.txt pytest` and `pytest -q` from `backend/`.
+7. Start FastAPI and the Next.js frontend using the commands above.
+
+The dashboard's Data Quality & Coverage module reports the actual source range and current checks. The Performance Lab reports observed score distributions and rolling form. Neither module extrapolates unseen matches or labels descriptive statistics as AI.

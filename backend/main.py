@@ -1,11 +1,18 @@
+from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.encoders import jsonable_encoder
+import logging
+
 from sqlalchemy import text
 
+from analytics_math import build_performance_report
 from database import engine
+from migrate import run_migrations
+
+LOGGER = logging.getLogger("hitman360.api")
 
 
 # =========================================================
@@ -28,10 +35,26 @@ ALLOWED_FORMATS = {
 }
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Run versioned database migrations before the API accepts requests."""
+    try:
+        applied = run_migrations()
+        LOGGER.info(
+            "Database schema ready; migrations applied: %s",
+            ", ".join(applied) if applied else "none",
+        )
+    except Exception:
+        LOGGER.exception("Database migration failed during application startup")
+        raise
+    yield
+
+
 app = FastAPI(
     title=APP_TITLE,
     description="Rohit Sharma Career Intelligence Platform",
-    version="2.1.0",
+    version="2.2.0",
+    lifespan=lifespan,
 )
 
 
@@ -124,7 +147,7 @@ def home():
         "project": APP_TITLE,
         "player": PLAYER_NAME,
         "status": "running",
-        "version": "2.1.0",
+        "version": "2.2.0",
         "message": "Welcome to HITMAN 360 Career Intelligence API"
     }
 
@@ -148,6 +171,8 @@ def api_information():
             "/api/career/venues",
             "/api/career/scoring-outcomes",
             "/api/career/scoring-phases",
+            "/api/analytics/coverage",
+            "/api/analytics/advanced",
             "/docs",
         ]
     }
@@ -1289,3 +1314,364 @@ def scoring_phases(
         ),
     })
 
+
+
+# =========================================================
+# DATA COVERAGE, QUALITY AND ADVANCED PERFORMANCE ANALYTICS
+# =========================================================
+
+@app.get("/api/analytics/coverage")
+def analytics_coverage():
+    """Report observed source coverage and transparent data-quality checks."""
+    source = fetch_one(
+        """
+        SELECT source_id, source_name, source_type, source_url, license_notes
+        FROM data_sources
+        WHERE source_name = :source_name
+        """,
+        {"source_name": SOURCE_NAME},
+    )
+    if not source:
+        raise HTTPException(status_code=503, detail="The configured Cricsheet data source is not registered.")
+
+    source_id = int(source["source_id"])
+    params = {"source_id": source_id, "registry_id": PLAYER_REGISTRY_ID}
+
+    matches = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS match_count,
+            COUNT(DISTINCT season) AS season_count,
+            MIN(match_date) AS first_match_date,
+            MAX(match_date) AS last_match_date,
+            COUNT(*) FILTER (WHERE venue_id IS NULL) AS missing_venue_count
+        FROM matches
+        WHERE source_id = :source_id
+        """,
+        params,
+    ) or {}
+
+    innings = fetch_one(
+        """
+        SELECT
+            COUNT(DISTINCT i.innings_id) AS innings_count,
+            COUNT(d.delivery_id) AS delivery_count
+        FROM matches m
+        JOIN innings i ON i.match_id = m.match_id
+        LEFT JOIN deliveries d ON d.innings_id = i.innings_id
+        WHERE m.source_id = :source_id
+        """,
+        params,
+    ) or {}
+
+    player_count = fetch_one(
+        """
+        SELECT COUNT(DISTINCT pis.player_id) AS player_count
+        FROM matches m
+        JOIN innings i ON i.match_id = m.match_id
+        JOIN player_innings_stats pis ON pis.innings_id = i.innings_id
+        WHERE m.source_id = :source_id
+        """,
+        params,
+    ) or {}
+
+    formats = fetch_all(
+        """
+        SELECT match_format, COUNT(*) AS matches
+        FROM matches
+        WHERE source_id = :source_id
+        GROUP BY match_format
+        ORDER BY matches DESC, match_format
+        """,
+        params,
+    )
+
+    rohit = fetch_one(
+        """
+        SELECT
+            COUNT(DISTINCT m.match_id) AS recorded_matches,
+            COUNT(DISTINCT i.innings_id) FILTER (
+                WHERE pis.batting_position IS NOT NULL
+            ) AS batting_innings,
+            COALESCE(SUM(pis.runs) FILTER (
+                WHERE pis.batting_position IS NOT NULL
+            ), 0) AS recorded_runs,
+            MIN(m.match_date) AS first_recorded_match,
+            MAX(m.match_date) AS last_recorded_match
+        FROM players p
+        JOIN player_innings_stats pis ON pis.player_id = p.player_id
+        JOIN innings i ON i.innings_id = pis.innings_id
+        JOIN matches m ON m.match_id = i.match_id
+        WHERE p.cricsheet_id = :registry_id
+          AND m.source_id = :source_id
+        """,
+        params,
+    ) or {}
+
+    latest_ingestion = fetch_one(
+        """
+        SELECT
+            ingestion_id,
+            run_status,
+            records_read,
+            records_inserted,
+            records_updated,
+            started_at,
+            completed_at,
+            error_message
+        FROM ingestion_runs
+        WHERE source_id = :source_id
+        ORDER BY ingestion_id DESC
+        LIMIT 1
+        """,
+        params,
+    )
+
+    quality = fetch_one(
+        """
+        SELECT
+            (
+                SELECT COUNT(*)
+                FROM matches m
+                WHERE m.source_id = :source_id
+                  AND (m.match_date IS NULL OR m.match_format IS NULL)
+            ) AS missing_match_identity,
+            (
+                SELECT COUNT(*)
+                FROM player_innings_stats pis
+                JOIN innings i ON i.innings_id = pis.innings_id
+                JOIN matches m ON m.match_id = i.match_id
+                WHERE m.source_id = :source_id
+                  AND (
+                      pis.runs < 0 OR pis.balls_faced < 0
+                      OR pis.fours < 0 OR pis.sixes < 0
+                      OR pis.wickets < 0 OR pis.balls_bowled < 0
+                  )
+            ) AS negative_player_statistics,
+            (
+                SELECT COUNT(*)
+                FROM deliveries d
+                JOIN innings i ON i.innings_id = d.innings_id
+                JOIN matches m ON m.match_id = i.match_id
+                WHERE m.source_id = :source_id
+                  AND (
+                      d.batter_runs < 0 OR d.extra_runs < 0 OR d.total_runs < 0
+                  )
+            ) AS negative_delivery_values,
+            (
+                SELECT COUNT(*)
+                FROM (
+                    SELECT source_match_id
+                    FROM matches
+                    WHERE source_id = :source_id
+                    GROUP BY source_match_id
+                    HAVING COUNT(*) > 1
+                ) duplicate_keys
+            ) AS duplicate_source_match_keys,
+            (
+                SELECT COUNT(*)
+                FROM matches m
+                WHERE m.source_id = :source_id
+                  AND NOT EXISTS (
+                      SELECT 1 FROM innings i WHERE i.match_id = m.match_id
+                  )
+            ) AS matches_without_innings,
+            (
+                SELECT COUNT(*)
+                FROM (
+                    SELECT
+                        i.innings_id,
+                        i.total_runs,
+                        i.extras,
+                        COALESCE(SUM(d.total_runs), 0) AS delivery_runs
+                    FROM innings i
+                    JOIN matches m ON m.match_id = i.match_id
+                    LEFT JOIN deliveries d ON d.innings_id = i.innings_id
+                    WHERE m.source_id = :source_id
+                    GROUP BY i.innings_id, i.total_runs, i.extras
+                    HAVING
+                        (i.total_runs - COALESCE(SUM(d.total_runs), 0)) < 0
+                        OR (i.total_runs - COALESCE(SUM(d.total_runs), 0)) > i.extras
+                ) scorecard_mismatches
+            ) AS innings_scorecard_mismatches,
+            (
+                SELECT COUNT(*)
+                FROM (
+                    SELECT
+                        i.innings_id,
+                        COALESCE(ps.player_runs, 0) AS player_runs,
+                        COALESCE(d.delivery_batter_runs, 0) AS delivery_batter_runs
+                    FROM innings i
+                    JOIN matches m ON m.match_id = i.match_id
+                    LEFT JOIN (
+                        SELECT
+                            innings_id,
+                            SUM(runs) FILTER (WHERE batting_position IS NOT NULL) AS player_runs
+                        FROM player_innings_stats
+                        GROUP BY innings_id
+                    ) ps ON ps.innings_id = i.innings_id
+                    LEFT JOIN (
+                        SELECT
+                            innings_id,
+                            SUM(batter_runs) AS delivery_batter_runs
+                        FROM deliveries
+                        GROUP BY innings_id
+                    ) d ON d.innings_id = i.innings_id
+                    WHERE m.source_id = :source_id
+                ) run_reconciliation
+                WHERE player_runs <> delivery_batter_runs
+            ) AS player_runs_mismatches
+        """,
+        params,
+    ) or {}
+
+    checks = [
+        {
+            "key": "missing_match_identity",
+            "label": "Match identity fields",
+            "count": int(quality.get("missing_match_identity") or 0),
+            "severity": "error",
+            "detail": "Matches missing a date or format.",
+        },
+        {
+            "key": "negative_player_statistics",
+            "label": "Player-stat value ranges",
+            "count": int(quality.get("negative_player_statistics") or 0),
+            "severity": "error",
+            "detail": "Player-innings rows containing negative runs, balls, boundaries or wickets.",
+        },
+        {
+            "key": "negative_delivery_values",
+            "label": "Delivery value ranges",
+            "count": int(quality.get("negative_delivery_values") or 0),
+            "severity": "error",
+            "detail": "Delivery rows containing negative run values.",
+        },
+        {
+            "key": "duplicate_source_match_keys",
+            "label": "Source match uniqueness",
+            "count": int(quality.get("duplicate_source_match_keys") or 0),
+            "severity": "error",
+            "detail": "Duplicate source match identifiers within this source.",
+        },
+        {
+            "key": "matches_without_innings",
+            "label": "Match innings presence",
+            "count": int(quality.get("matches_without_innings") or 0),
+            "severity": "warning",
+            "detail": "Matches with no imported innings. Review source completeness for these records.",
+        },
+        {
+            "key": "innings_scorecard_mismatches",
+            "label": "Innings score reconciliation",
+            "count": int(quality.get("innings_scorecard_mismatches") or 0),
+            "severity": "error",
+            "detail": "Innings totals should reconcile to delivery totals, allowing only penalty runs included in extras.",
+        },
+        {
+            "key": "player_runs_mismatches",
+            "label": "Batting runs reconciliation",
+            "count": int(quality.get("player_runs_mismatches") or 0),
+            "severity": "error",
+            "detail": "The sum of player batting scores should equal batter runs recorded ball by ball for each innings.",
+        },
+    ]
+    for check in checks:
+        check["status"] = "pass" if check["count"] == 0 else (
+            "warning" if check["severity"] == "warning" else "fail"
+        )
+
+    schema_version = fetch_one(
+        "SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1"
+    )
+
+    return response({
+        "source": {
+            "name": source["source_name"],
+            "type": source.get("source_type"),
+            "url": source.get("source_url"),
+            "license": source.get("license_notes"),
+        },
+        "coverage": {
+            "matches": int(matches.get("match_count") or 0),
+            "innings": int(innings.get("innings_count") or 0),
+            "deliveries": int(innings.get("delivery_count") or 0),
+            "players": int(player_count.get("player_count") or 0),
+            "seasons": int(matches.get("season_count") or 0),
+            "first_match_date": matches.get("first_match_date"),
+            "last_match_date": matches.get("last_match_date"),
+            "matches_missing_venue": int(matches.get("missing_venue_count") or 0),
+            "formats": formats,
+        },
+        "player_coverage": {
+            "player": PLAYER_NAME,
+            "recorded_matches": int(rohit.get("recorded_matches") or 0),
+            "batting_innings": int(rohit.get("batting_innings") or 0),
+            "recorded_runs": int(rohit.get("recorded_runs") or 0),
+            "first_recorded_match": rohit.get("first_recorded_match"),
+            "last_recorded_match": rohit.get("last_recorded_match"),
+        },
+        "quality": {
+            "checks": checks,
+            "passed": sum(check["status"] == "pass" for check in checks),
+            "warnings": sum(check["status"] == "warning" for check in checks),
+            "failures": sum(check["status"] == "fail" for check in checks),
+        },
+        "latest_ingestion": latest_ingestion,
+        "schema_version": schema_version.get("version") if schema_version else None,
+        "completeness": {
+            "percentage": None,
+            "status": "not_measurable_from_single_source",
+            "explanation": (
+                "The archive reports what it contains, not every match the player should have. "
+                "A completeness percentage requires an independently defined official match inventory."
+            ),
+        },
+        "generated_at": fetch_one("SELECT CURRENT_TIMESTAMP AS generated_at")["generated_at"],
+    })
+
+
+@app.get("/api/analytics/advanced")
+def advanced_performance_analytics(
+    match_format: Optional[str] = Query(default=None, alias="format"),
+):
+    """Descriptive distribution, dispersion and rolling-form analytics."""
+    validate_format(match_format)
+    params = {
+        "registry_id": PLAYER_REGISTRY_ID,
+        "source_name": SOURCE_NAME,
+    }
+    format_filter = prepare_format_filter(match_format, "m.match_format", params)
+    rows = fetch_all(
+        f"""
+        SELECT
+            m.match_id,
+            m.match_date,
+            m.match_format,
+            i.innings_number,
+            pis.runs,
+            pis.balls_faced,
+            pis.fours,
+            pis.sixes,
+            pis.is_not_out
+        FROM players p
+        JOIN player_innings_stats pis ON pis.player_id = p.player_id
+        JOIN innings i ON i.innings_id = pis.innings_id
+        JOIN matches m ON m.match_id = i.match_id
+        JOIN data_sources ds ON ds.source_id = m.source_id
+        WHERE p.cricsheet_id = :registry_id
+          AND ds.source_name = :source_name
+          AND pis.batting_position IS NOT NULL
+          {format_filter}
+        ORDER BY m.match_date, m.match_id, i.innings_number
+        """,
+        params,
+    )
+    report = build_performance_report(rows)
+    report.update({
+        "player": PLAYER_NAME,
+        "format": match_format or "All formats",
+        "innings_scope": len(rows),
+        "data_source": SOURCE_NAME,
+    })
+    return response(report)
