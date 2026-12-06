@@ -215,6 +215,7 @@ This project is an independent analytics application and is not affiliated with 
 - `backend/tests/test_analytics_math.py` covers empty datasets, not-out denominator handling, distribution/quantile calculations and chronological rolling-form aggregation.
 - GitHub Actions runs Python compilation and unit tests plus the Next.js production build on pushes and pull requests to `main`.
 - The dashboard now includes a Data Quality & Coverage audit and a Performance Lab, and exposes corresponding API endpoints.
+- Data-quality reconciliation covers innings totals against deliveries (penalty-run tolerance), batter totals, legal-ball counts and non-retired wicket rows, alongside negative values, match-key duplicates, missing innings and source identity fields.
 
 ## Remaining limitations (explicit, not hidden)
 

@@ -1520,7 +1520,47 @@ def analytics_coverage():
                     WHERE m.source_id = :source_id
                 ) run_reconciliation
                 WHERE player_runs <> delivery_batter_runs
-            ) AS player_runs_mismatches
+            ) AS player_runs_mismatches,
+            (
+                SELECT COUNT(*)
+                FROM (
+                    SELECT
+                        i.innings_id,
+                        COALESCE(i.legal_balls, 0) AS innings_legal_balls,
+                        COUNT(d.delivery_id) FILTER (
+                            WHERE d.is_legal_delivery
+                        ) AS delivery_legal_balls
+                    FROM innings i
+                    JOIN matches m ON m.match_id = i.match_id
+                    LEFT JOIN deliveries d ON d.innings_id = i.innings_id
+                    WHERE m.source_id = :source_id
+                    GROUP BY i.innings_id, i.legal_balls
+                    HAVING COALESCE(i.legal_balls, 0) <> COUNT(d.delivery_id) FILTER (
+                        WHERE d.is_legal_delivery
+                    )
+                ) legal_ball_reconciliation
+            ) AS legal_ball_mismatches,
+            (
+                SELECT COUNT(*)
+                FROM (
+                    SELECT
+                        i.innings_id,
+                        COALESCE(i.wickets_lost, 0) AS innings_wickets_lost,
+                        COUNT(d.delivery_id) FILTER (
+                            WHERE d.is_wicket
+                              AND LOWER(COALESCE(d.wicket_kind, '')) <> 'retired hurt'
+                        ) AS recorded_non_retired_wicket_rows
+                    FROM innings i
+                    JOIN matches m ON m.match_id = i.match_id
+                    LEFT JOIN deliveries d ON d.innings_id = i.innings_id
+                    WHERE m.source_id = :source_id
+                    GROUP BY i.innings_id, i.wickets_lost
+                    HAVING COALESCE(i.wickets_lost, 0) <> COUNT(d.delivery_id) FILTER (
+                        WHERE d.is_wicket
+                          AND LOWER(COALESCE(d.wicket_kind, '')) <> 'retired hurt'
+                    )
+                ) wicket_reconciliation
+            ) AS wicket_mismatches
         """,
         params,
     ) or {}
@@ -1574,6 +1614,20 @@ def analytics_coverage():
             "count": int(quality.get("player_runs_mismatches") or 0),
             "severity": "error",
             "detail": "The sum of player batting scores should equal batter runs recorded ball by ball for each innings.",
+        },
+        {
+            "key": "legal_ball_mismatches",
+            "label": "Legal delivery reconciliation",
+            "count": int(quality.get("legal_ball_mismatches") or 0),
+            "severity": "error",
+            "detail": "Legal balls in the innings summary must equal the legal deliveries stored ball by ball.",
+        },
+        {
+            "key": "wicket_mismatches",
+            "label": "Wicket-row reconciliation",
+            "count": int(quality.get("wicket_mismatches") or 0),
+            "severity": "error",
+            "detail": "Wickets lost must equal recorded non-retired-hurt wicket rows. The delivery schema stores one wicket description per delivery.",
         },
     ]
     for check in checks:

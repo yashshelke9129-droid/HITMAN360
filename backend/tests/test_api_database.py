@@ -107,7 +107,7 @@ def setup_module():
             match_id, innings_number, batting_team_id, bowling_team_id,
             total_runs, wickets_lost, legal_balls, extras
         )
-        VALUES (:match_id, 1, :batting, :bowling, 90, 2, 50, 15)
+        VALUES (:match_id, 1, :batting, :bowling, 90, 0, 50, 15)
         RETURNING innings_id
         """,
         {"match_id": match_id, "batting": india_id, "bowling": opponent_id},
@@ -197,6 +197,16 @@ def test_coverage_endpoint_reports_observed_rows_and_quality():
         if item["key"] == "player_runs_mismatches"
     )
     assert batting_runs_check["count"] == 0
+    legal_balls_check = next(
+        item for item in result["quality"]["checks"]
+        if item["key"] == "legal_ball_mismatches"
+    )
+    wicket_check = next(
+        item for item in result["quality"]["checks"]
+        if item["key"] == "wicket_mismatches"
+    )
+    assert legal_balls_check["count"] == 0
+    assert wicket_check["count"] == 0
     assert result["completeness"]["percentage"] is None
     assert result["schema_version"] == "001_initial_schema"
 
@@ -257,4 +267,49 @@ def test_scorecard_reconciliation_check_detects_out_of_range_total():
             connection.execute(
                 text("UPDATE innings SET total_runs = :total WHERE innings_id = :id"),
                 {"total": original_total, "id": innings_id},
+            )
+
+
+def test_legal_ball_and_wicket_reconciliation_checks_detect_bad_innings():
+    with engine.begin() as connection:
+        row = connection.execute(
+            text(
+                "SELECT innings_id, legal_balls, wickets_lost "
+                "FROM innings ORDER BY innings_id LIMIT 1"
+            )
+        ).one()
+        innings_id = int(row[0])
+        original_legal_balls = int(row[1])
+        original_wickets_lost = int(row[2])
+        connection.execute(
+            text(
+                "UPDATE innings SET legal_balls = :balls, wickets_lost = :wickets "
+                "WHERE innings_id = :id"
+            ),
+            {
+                "balls": original_legal_balls - 1,
+                "wickets": original_wickets_lost + 1,
+                "id": innings_id,
+            },
+        )
+
+    try:
+        report = analytics_coverage()
+        checks = {item["key"]: item for item in report["quality"]["checks"]}
+        assert checks["legal_ball_mismatches"]["count"] == 1
+        assert checks["legal_ball_mismatches"]["status"] == "fail"
+        assert checks["wicket_mismatches"]["count"] == 1
+        assert checks["wicket_mismatches"]["status"] == "fail"
+    finally:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "UPDATE innings SET legal_balls = :balls, wickets_lost = :wickets "
+                    "WHERE innings_id = :id"
+                ),
+                {
+                    "balls": original_legal_balls,
+                    "wickets": original_wickets_lost,
+                    "id": innings_id,
+                },
             )
