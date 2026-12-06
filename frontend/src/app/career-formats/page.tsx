@@ -318,7 +318,7 @@ export default function CareerFormatsPage() {
   const formatColors = Object.keys(FORMAT_COLORS);
 
   return (
-    <main className="min-h-screen bg-[#061321] text-white">
+    <main className="career-format-shell min-h-screen bg-[#061321] text-white">
       <HitmanLoader visible={showIntroLoader} statusText="Loading career formats breakdown..." />
       <div className="mx-auto max-w-[1600px] px-5 py-7 lg:px-9">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#19324c] pb-6">

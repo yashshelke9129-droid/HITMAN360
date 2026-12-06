@@ -5,14 +5,14 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "HITMAN 360 | Rohit Sharma Career Intelligence",
   description:
-    "A data-driven cricket career intelligence dashboard for Rohit Sharma, powered by historical match data and analytics.",
+    "Explore Rohit Sharma's recorded cricket career through a premium, interactive analytics dashboard with format breakdowns, match history and performance trends.",
   applicationName: "HITMAN 360",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#07111f",
+  themeColor: "#050b14",
 };
 
 export default function RootLayout({

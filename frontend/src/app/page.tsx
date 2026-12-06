@@ -564,9 +564,23 @@ export default function Home() {
                 <span className="hero-tag"><Activity size={11} /> {formatNumber(totals.matches)} recorded match appearances</span>
               </div>
             </div>
-            <div className="hero-visual" aria-label="Rohit Sharma monogram graphic">
-              <div className="hero-orbit"><div className="hero-initials">RS</div></div>
-              <div className="hero-visual-label">HITMAN 360</div>
+            <div className="hero-visual" aria-label="Rohit Sharma portrait">
+              <div className="hero-image-halo" />
+              <div className="hero-image-ring" />
+              <div className="hero-image-frame">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/Hitman.jpg"
+                  alt="Rohit Sharma in India cricket colours"
+                  width="320"
+                  height="380"
+                  fetchPriority="high"
+                />
+              </div>
+              <div className="hero-image-stamp">
+                <span>PLAYER DOSSIER</span>
+                <strong>HITMAN 360</strong>
+              </div>
             </div>
           </section>
 
