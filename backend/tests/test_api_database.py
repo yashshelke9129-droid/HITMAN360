@@ -13,7 +13,7 @@ if os.getenv("DB_NAME") != "hitman360_test":
 
 from database import engine
 from main import advanced_performance_analytics, analytics_coverage, health_check
-from migrate import run_migrations
+from migrate import run_migrations, split_sql_statements
 
 
 def _execute(sql: str, params: dict | None = None):
@@ -207,3 +207,16 @@ def test_advanced_endpoint_uses_not_out_aware_and_format_scoped_statistics():
     assert result["overall"]["score_distribution"]["50–99"] == 1
     assert result["by_format"][0]["match_format"] == "ODI"
     assert len(result["rolling_10"]) == 1
+
+
+def test_sql_splitter_ignores_semicolons_inside_comments_and_literals():
+    sql = (
+        "-- Header comment; its semicolon is not a delimiter.\\n"
+        "CREATE TABLE sample (value TEXT);\\n"
+        "/* Nested comment; /* still a comment; */ still one comment. */\\n"
+        "INSERT INTO sample VALUES ('value;with;semicolons');"
+    )
+    statements = split_sql_statements(sql)
+    assert len(statements) == 2
+    assert statements[0].lstrip().startswith("-- Header comment")
+    assert statements[1].startswith("/* Nested comment")

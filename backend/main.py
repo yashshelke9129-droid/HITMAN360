@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query
@@ -34,10 +35,26 @@ ALLOWED_FORMATS = {
 }
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Run versioned database migrations before the API accepts requests."""
+    try:
+        applied = run_migrations()
+        LOGGER.info(
+            "Database schema ready; migrations applied: %s",
+            ", ".join(applied) if applied else "none",
+        )
+    except Exception:
+        LOGGER.exception("Database migration failed during application startup")
+        raise
+    yield
+
+
 app = FastAPI(
     title=APP_TITLE,
     description="Rohit Sharma Career Intelligence Platform",
-    version="2.1.0",
+    version="2.2.0",
+    lifespan=lifespan,
 )
 
 
@@ -130,7 +147,7 @@ def home():
         "project": APP_TITLE,
         "player": PLAYER_NAME,
         "status": "running",
-        "version": "2.1.0",
+        "version": "2.2.0",
         "message": "Welcome to HITMAN 360 Career Intelligence API"
     }
 
@@ -1624,17 +1641,3 @@ def advanced_performance_analytics(
         "data_source": SOURCE_NAME,
     })
     return response(report)
-
-
-@app.on_event("startup")
-def apply_database_migrations():
-    """Ensure a fresh deployment has the same versioned schema as local development."""
-    try:
-        applied = run_migrations()
-        LOGGER.info(
-            "Database schema ready; applied migrations: %s",
-            ", ".join(applied) if applied else "none",
-        )
-    except Exception:
-        LOGGER.exception("Database migration failed during application startup")
-        raise

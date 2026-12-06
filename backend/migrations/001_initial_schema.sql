@@ -1,5 +1,5 @@
 -- HITMAN 360 canonical PostgreSQL schema.
--- Aligned to the production data model; safe on existing installations.
+-- Aligned to the production data model. Safe on existing installations.
 -- Cricsheet attribution and license information live in data_sources.
 
 CREATE TABLE IF NOT EXISTS data_sources (
