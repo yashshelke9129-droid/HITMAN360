@@ -192,6 +192,11 @@ def test_coverage_endpoint_reports_observed_rows_and_quality():
     assert result["player_coverage"]["recorded_matches"] == 1
     assert result["player_coverage"]["recorded_runs"] == 75
     assert result["quality"]["failures"] == 0
+    batting_runs_check = next(
+        item for item in result["quality"]["checks"]
+        if item["key"] == "player_runs_mismatches"
+    )
+    assert batting_runs_check["count"] == 0
     assert result["completeness"]["percentage"] is None
     assert result["schema_version"] == "001_initial_schema"
 

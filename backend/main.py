@@ -1493,7 +1493,34 @@ def analytics_coverage():
                         (i.total_runs - COALESCE(SUM(d.total_runs), 0)) < 0
                         OR (i.total_runs - COALESCE(SUM(d.total_runs), 0)) > i.extras
                 ) scorecard_mismatches
-            ) AS innings_scorecard_mismatches
+            ) AS innings_scorecard_mismatches,
+            (
+                SELECT COUNT(*)
+                FROM (
+                    SELECT
+                        i.innings_id,
+                        COALESCE(ps.player_runs, 0) AS player_runs,
+                        COALESCE(d.delivery_batter_runs, 0) AS delivery_batter_runs
+                    FROM innings i
+                    JOIN matches m ON m.match_id = i.match_id
+                    LEFT JOIN (
+                        SELECT
+                            innings_id,
+                            SUM(runs) FILTER (WHERE batting_position IS NOT NULL) AS player_runs
+                        FROM player_innings_stats
+                        GROUP BY innings_id
+                    ) ps ON ps.innings_id = i.innings_id
+                    LEFT JOIN (
+                        SELECT
+                            innings_id,
+                            SUM(batter_runs) AS delivery_batter_runs
+                        FROM deliveries
+                        GROUP BY innings_id
+                    ) d ON d.innings_id = i.innings_id
+                    WHERE m.source_id = :source_id
+                ) run_reconciliation
+                WHERE player_runs <> delivery_batter_runs
+            ) AS player_runs_mismatches
         """,
         params,
     ) or {}
@@ -1540,6 +1567,13 @@ def analytics_coverage():
             "count": int(quality.get("innings_scorecard_mismatches") or 0),
             "severity": "error",
             "detail": "Innings totals should reconcile to delivery totals, allowing only penalty runs included in extras.",
+        },
+        {
+            "key": "player_runs_mismatches",
+            "label": "Batting runs reconciliation",
+            "count": int(quality.get("player_runs_mismatches") or 0),
+            "severity": "error",
+            "detail": "The sum of player batting scores should equal batter runs recorded ball by ball for each innings.",
         },
     ]
     for check in checks:
