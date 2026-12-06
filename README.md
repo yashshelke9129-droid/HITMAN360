@@ -111,7 +111,7 @@ DB_PASSWORD=your_local_password
 
 Do not commit `backend/.env` or real credentials.
 
-**Database setup:** the repository now includes a versioned PostgreSQL schema migration. Run `python migrate.py` from the `backend` folder before importing; the API also applies pending migrations during startup. Migration files are checksummed and previously applied migrations must not be edited. This is a reproducibility item to address in a future project update.
+**Database setup:** the repository now includes a versioned PostgreSQL schema migration. Run `python migrate.py` from the `backend` folder before importing. The full importer also applies pending migrations before its first database write (while `--dry-run` remains database-free), and the API applies pending migrations during startup. Migration files are checksummed and previously applied migrations must not be edited.
 
 ### 3. Install backend dependencies
 
