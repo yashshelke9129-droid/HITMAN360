@@ -1213,16 +1213,12 @@ def scoring_outcomes(
           AND ds.source_name = :source_name
           {format_filter}
         GROUP BY outcome
-        ORDER BY
-            CASE outcome
-                WHEN '0' THEN 1
-                WHEN '1' THEN 2
-                WHEN '2' THEN 3
-                WHEN '3' THEN 4
-                WHEN '4' THEN 5
-                WHEN '6' THEN 6
+        ORDER BY MIN(
+            CASE
+                WHEN d.batter_runs IN (0, 1, 2, 3, 4, 6) THEN d.batter_runs
                 ELSE 7
             END
+        )
         """,
         params,
     )
@@ -1279,11 +1275,7 @@ def scoring_phases(
           AND ds.source_name = :source_name
           AND m.match_format = :match_format
         GROUP BY m.match_format, phase
-        ORDER BY CASE phase
-            WHEN 'Powerplay' THEN 1
-            WHEN 'Middle' THEN 2
-            ELSE 3
-        END
+        ORDER BY MIN(d.over_number)
         """,
         params,
     )
