@@ -89,7 +89,7 @@ type YearsResponse = {
 };
 
 const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+  process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com";
 
 const FORMAT_OPTIONS: FormatName[] = [
   "All",

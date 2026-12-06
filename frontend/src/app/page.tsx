@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Activity,
   AlertCircle,
@@ -18,6 +19,8 @@ import {
   Target,
   Trophy,
   Zap,
+  Users,
+  Award,
 } from "lucide-react";
 import {
   Area,
@@ -44,7 +47,7 @@ import {
 } from "@/components/DashboardSkeletons";
 
 const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
+  process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com"
 ).replace(/\/$/, "");
 
 const FORMAT_COLORS: Record<string, string> = {
@@ -197,10 +200,11 @@ interface DashboardData {
 const NAV_ITEMS = [
   { id: "overview", label: "Command Center", icon: LayoutDashboard },
   { id: "formats", label: "Career Formats", icon: BarChart3 },
-  { id: "competitions", label: "Competitions", icon: Trophy },
-  { id: "matches", label: "Match Archive", icon: CalendarDays },
-  { id: "shot-lab", label: "Shot Lab", icon: Target },
-  { id: "ai-insights", label: "AI Insights", icon: Zap },
+  { id: "comparison", label: "Player Comparison", icon: Users, href: "/player-comparison" },
+  { id: "archive", label: "Match Archive", icon: CalendarDays, href: "/match-archive" },
+  { id: "records", label: "Records & Venues", icon: Trophy, href: "/records" },
+  { id: "shot-lab", label: "Scoring Lab", icon: Target, href: "/scoring-lab" },
+  { id: "ai-insights", label: "Performance Insights", icon: Award },
 ];
 
 const numberFormat = new Intl.NumberFormat("en-IN");
@@ -291,15 +295,29 @@ function Sidebar({
         <nav className="nav-list" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            return (
+            const active = activeSection === item.id;
+            const content = (
+              <>
+                <Icon />
+                <span>{item.label}</span>
+                {active && <ChevronRight size={14} className="ml-auto" />}
+              </>
+            );
+            return item.href ? (
+              <Link
+                className={`nav-item ${active ? "active" : ""}`}
+                key={item.id}
+                href={item.href}
+              >
+                {content}
+              </Link>
+            ) : (
               <button
-                className={`nav-item ${activeSection === item.id ? "active" : ""}`}
+                className={`nav-item ${active ? "active" : ""}`}
                 key={item.id}
                 onClick={() => onNavigate(item.id)}
               >
-                <Icon />
-                <span>{item.label}</span>
-                {activeSection === item.id && <ChevronRight size={14} className="ml-auto" />}
+                {content}
               </button>
             );
           })}
@@ -784,19 +802,44 @@ export default function Home() {
           </section>
 
           <section className="section-block" id="shot-lab">
-            <div className="section-head"><div><h3 className="section-title">Shot Lab</h3><div className="section-caption">Interactive cricket-ground analysis workspace</div></div></div>
+            <div className="section-head">
+              <div><h3 className="section-title">Scoring Lab</h3><div className="section-caption">Ball-by-ball scoring outcomes and limited-overs phase analysis</div></div>
+              <Link href="/scoring-lab" className="section-link">OPEN SCORING LAB <ChevronRight size={13} className="inline" /></Link>
+            </div>
             <div className="coming-card">
               <div className="coming-icon"><Target size={18} /></div>
-              <div><div className="coming-title">3D stadium visualization — planned module</div><div className="coming-copy">This module will use verified shot-location or tracking data where available. Ordinary ball-by-ball records do not contain physical shot coordinates.</div></div>
+              <div><div className="coming-title">Explore scoring patterns</div><div className="coming-copy">Compare dot balls, running runs, boundaries and over phases from recorded deliveries. Spatial shot coordinates are not included in the source data, so no invented wagon wheel is shown.</div></div>
             </div>
           </section>
 
           <section className="section-block" id="ai-insights">
-            <div className="section-head"><div><h3 className="section-title">AI Insights</h3><div className="section-caption">Future predictive and contextual performance analysis</div></div></div>
-            <div className="coming-card">
-              <div className="coming-icon"><Zap size={18} /></div>
-              <div><div className="coming-title">Predictive analytics — planned module</div><div className="coming-copy">Models will be trained only after feature validation and time-based evaluation. No predictive scores are being fabricated in this dashboard.</div></div>
+            <div className="section-head">
+              <div><h3 className="section-title">Performance Insights</h3><div className="section-caption">Transparent observations calculated from the imported career records</div></div>
+              <span className="section-link">DATA-DERIVED</span>
             </div>
+            <div className="kpi-grid">
+              <div className="panel">
+                <div className="panel-subtitle">TOP RUN-SCORING FORMAT</div>
+                <div className="kpi-value">{formats.slice().sort((a, b) => num(b.runs) - num(a.runs))[0]?.match_format ?? "—"}</div>
+                <div className="kpi-foot">{formatNumber(formats.slice().sort((a, b) => num(b.runs) - num(a.runs))[0]?.runs)} recorded runs</div>
+              </div>
+              <div className="panel">
+                <div className="panel-subtitle">MOST PRODUCTIVE YEAR</div>
+                <div className="kpi-value">{yearRows.length ? (() => { const years = new Map<number, number>(); yearRows.forEach((row) => years.set(row.year, (years.get(row.year) ?? 0) + num(row.runs))); return Array.from(years.entries()).sort((a,b) => b[1]-a[1])[0]?.[0] ?? "—"; })() : "—"}</div>
+                <div className="kpi-foot">{yearRows.length ? (() => { const years = new Map<number, number>(); yearRows.forEach((row) => years.set(row.year, (years.get(row.year) ?? 0) + num(row.runs))); return formatNumber(Array.from(years.values()).sort((a,b) => b-a)[0]); })() : "No yearly data"} runs in source records</div>
+              </div>
+              <div className="panel">
+                <div className="panel-subtitle">BOUNDARY RUN CONTRIBUTION</div>
+                <div className="kpi-value">{totals.runs ? `${(((formats.reduce((sum,row)=>sum + num(row.fours)*4 + num(row.sixes)*6,0))/totals.runs)*100).toFixed(1)}%` : "—"}</div>
+                <div className="kpi-foot">{formatNumber(formats.reduce((sum,row)=>sum + num(row.fours)*4 + num(row.sixes)*6,0))} runs from recorded fours and sixes</div>
+              </div>
+              <div className="panel">
+                <div className="panel-subtitle">TOP RECORDED INNINGS</div>
+                <div className="kpi-value">{topInnings[0] ? `${topInnings[0].runs}${topInnings[0].is_not_out ? "*" : ""}` : "—"}</div>
+                <div className="kpi-foot">{topInnings[0] ? `${topInnings[0].match_format} · ${formatDate(topInnings[0].match_date)}` : "No innings in source records"}</div>
+              </div>
+            </div>
+            <div className="notice mt-3"><Info size={14} /><span>These are descriptive calculations, not machine-learning predictions. Their coverage is limited to the currently imported Cricsheet archive.</span></div>
           </section>
 
           <div className="notice mt-6"><ShieldCheck size={14} /><span>Data note: Dashboard values are computed from the currently imported Cricsheet Men&apos;s JSON records. Coverage may be incomplete for Rohit Sharma&apos;s full international, IPL and domestic career. Treat these as source-coverage statistics until cross-verified.</span></div>
