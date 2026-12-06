@@ -209,14 +209,47 @@ def test_advanced_endpoint_uses_not_out_aware_and_format_scoped_statistics():
     assert len(result["rolling_10"]) == 1
 
 
+
 def test_sql_splitter_ignores_semicolons_inside_comments_and_literals():
     sql = (
-        "-- Header comment; its semicolon is not a delimiter.\\n"
-        "CREATE TABLE sample (value TEXT);\\n"
-        "/* Nested comment; /* still a comment; */ still one comment. */\\n"
+        "-- Header comment; its semicolon is not a delimiter.\n"
+        "CREATE TABLE sample (value TEXT);\n"
+        "/* Nested comment; /* still a comment; */ still one comment. */\n"
         "INSERT INTO sample VALUES ('value;with;semicolons');"
     )
     statements = split_sql_statements(sql)
     assert len(statements) == 2
     assert statements[0].lstrip().startswith("-- Header comment")
     assert statements[1].startswith("/* Nested comment")
+
+
+def test_scorecard_reconciliation_check_detects_out_of_range_total():
+    with engine.begin() as connection:
+        row = connection.execute(
+            text(
+                "SELECT innings_id, total_runs, extras "
+                "FROM innings ORDER BY innings_id LIMIT 1"
+            )
+        ).one()
+        innings_id = int(row[0])
+        original_total = int(row[1])
+        extras = int(row[2] or 0)
+        connection.execute(
+            text("UPDATE innings SET total_runs = :total WHERE innings_id = :id"),
+            {"total": original_total + extras + 1, "id": innings_id},
+        )
+
+    try:
+        report = analytics_coverage()
+        check = next(
+            item for item in report["quality"]["checks"]
+            if item["key"] == "innings_scorecard_mismatches"
+        )
+        assert check["count"] == 1
+        assert check["status"] == "fail"
+    finally:
+        with engine.begin() as connection:
+            connection.execute(
+                text("UPDATE innings SET total_runs = :total WHERE innings_id = :id"),
+                {"total": original_total, "id": innings_id},
+            )
