@@ -204,6 +204,7 @@ const NAV_ITEMS = [
   { id: "archive", label: "Match Archive", icon: CalendarDays, href: "/match-archive" },
   { id: "records", label: "Records & Venues", icon: Trophy, href: "/records" },
   { id: "shot-lab", label: "Scoring Lab", icon: Target, href: "/scoring-lab" },
+  { id: "biomechanics", label: "3D Stance Lab", icon: Activity, href: "/biomechanics" },
   { id: "performance-lab", label: "Performance Lab", icon: Gauge, href: "/performance-lab" },
   { id: "data-quality", label: "Data Quality & Coverage", icon: Database, href: "/data-quality" },
   { id: "ai-insights", label: "Performance Insights", icon: Award },
