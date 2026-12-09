@@ -49,13 +49,13 @@ import {
 const API_BASE = "/api/proxy";
 
 const FORMAT_COLORS: Record<string, string> = {
-  Test: "#58a6ff",
-  ODI: "#37d6b0",
-  T20I: "#a78bfa",
-  T20: "#f5b85c",
-  "First-class": "#f472b6",
-  "List A": "#67d4e8",
-  Other: "#91a4bd",
+  Test: "#153b32",
+  ODI: "#16845a",
+  T20I: "#d6a52c",
+  T20: "#c7464b",
+  "First-class": "#315c80",
+  "List A": "#8b9b43",
+  Other: "#87919a",
 };
 
 const FORMAT_ORDER = ["Test", "ODI", "T20I", "T20"];
@@ -646,46 +646,40 @@ export default function Home() {
             </div>
           )}
 
-          <section className="hero-card" aria-label="Player profile hero">
-            <div className="hero-card-topline" aria-hidden="true">
-              <span><i /> ATHLETE DOSSIER <b>/</b> PROFILE 001</span>
-              <span>CRICSHEET ARCHIVE <b>·</b> ID 740742EF</span>
+          <section className="athlete-stage" aria-label="Rohit Sharma player performance profile">
+            <div className="athlete-stage-rail">
+              <span className="athlete-stage-index">H360 / ATHLETE PROFILE 001</span>
+              <span className="athlete-stage-source"><i /> ARCHIVE CONNECTED · CRICSHEET</span>
             </div>
-            <div className="hero-copy">
-              <div className="hero-kicker"><Zap size={13} /> The Hitman / Career intelligence</div>
-              <h2 className="hero-title">ROHIT <span>SHARMA</span></h2>
-              <div className="hero-subtitle">India · Opening Batter · Right-hand Bat</div>
-              <p className="hero-description">
-                Explore format-wise performance, scoring patterns, competitions and match history through an interactive cricket analytics workspace.
-              </p>
-              <div className="hero-tags">
-                <span className="hero-tag"><ShieldCheck size={11} /> Registry verified</span>
-                <span className="hero-tag"><Database size={11} /> Cricsheet historical data</span>
-                <span className="hero-tag"><Activity size={11} /> {formatNumber(totals.matches)} recorded match appearances</span>
+            <div className="athlete-stage-main">
+              <div className="athlete-stage-copy">
+                <div className="athlete-stage-kicker"><span>INDIA</span><span className="athlete-kicker-divider" /> OPENING BATTER <span className="athlete-kicker-divider" /> RIGHT-HAND BAT</div>
+                <div className="athlete-stage-title">ROHIT<br /><em>SHARMA</em></div>
+                <p className="athlete-stage-description">A career performance dossier. Explore batting output, format splits, scoring behaviour and match-by-match records from the imported historical archive.</p>
+                <div className="athlete-stage-actions">
+                  <a href="#career-snapshot" className="athlete-primary-action">EXPLORE PERFORMANCE <span>↗</span></a>
+                  <span className="athlete-registry">REGISTRY ID <strong>740742EF</strong></span>
+                </div>
               </div>
-              <div className="hero-quick-stats" aria-label="Selected career totals">
-                <div><span>RUNS INDEXED</span><strong>{formatNumber(totals.runs)}</strong></div>
-                <div><span>MATCHES LOGGED</span><strong>{formatNumber(totals.matches)}</strong></div>
-                <div><span>100s RECORDED</span><strong>{formatNumber(totals.centuries)}</strong></div>
-              </div>
-            </div>
-            <div className="hero-visual" aria-label="Rohit Sharma portrait">
-              <div className="hero-image-halo" />
-              <div className="hero-image-ring" />
-              <div className="hero-image-frame">
+              <div className="athlete-stage-portrait" aria-label="Rohit Sharma portrait">
+                <div className="athlete-portrait-coordinate">19°N / 72°E · INDIA</div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/Hitman.jpg"
-                  alt="Rohit Sharma in India cricket colours"
-                  width="320"
-                  height="380"
-                  fetchPriority="high"
-                />
+                <img src="/Hitman.jpg" alt="Rohit Sharma in India cricket colours" width="440" height="520" fetchPriority="high" />
+                <div className="athlete-portrait-caption"><span>PLAYER DOSSIER</span><strong>THE HITMAN</strong></div>
+                <div className="athlete-portrait-watermark">45</div>
               </div>
-              <div className="hero-image-stamp">
-                <span>PLAYER DOSSIER</span>
-                <strong>HITMAN 360</strong>
+              <div className="athlete-stage-scoreboard">
+                <div className="scoreboard-heading"><span>CAREER INDEX</span><span>01 / 03</span></div>
+                <div className="scoreboard-stat scoreboard-stat-primary"><span>RUNS RECORDED</span><strong>{formatNumber(totals.runs)}</strong><small>ACROSS IMPORTED FORMATS</small></div>
+                <div className="scoreboard-stat"><span>MATCH APPEARANCES</span><strong>{formatNumber(totals.matches)}</strong></div>
+                <div className="scoreboard-stat"><span>CENTURIES</span><strong>{formatNumber(totals.centuries)}</strong></div>
+                <div className="scoreboard-stat"><span>BATTING AVERAGE</span><strong>{totals.average.toFixed(2)}</strong></div>
+                <div className="scoreboard-foot"><span className="scoreboard-live-dot" /> DATASET-BASED PERFORMANCE</div>
               </div>
+            </div>
+            <div className="athlete-stage-bottom">
+              <span><b>01</b> CAREER OVERVIEW</span><span><b>02</b> FORMAT INTELLIGENCE</span><span><b>03</b> MATCH ARCHIVE</span>
+              <span className="athlete-stage-bottom-note">SOURCE COVERAGE · NOT A COMPLETE OFFICIAL CAREER CLAIM</span>
             </div>
           </section>
 
@@ -696,7 +690,7 @@ export default function Home() {
             <div><span>CAREER COVERAGE</span><strong>IMPORTED RECORDS</strong></div>
           </div>
 
-          <section className="section-block" aria-label="Career key performance indicators">
+          <section className="section-block" id="career-snapshot" aria-label="Career key performance indicators">
             <div className="section-head">
               <div>
                 <h3 className="section-title">Career snapshot</h3>
