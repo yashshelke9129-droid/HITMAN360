@@ -765,15 +765,15 @@ export default function Home() {
                       <AreaChart data={yearlyChart} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                         <defs>
                           <linearGradient id="runsGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#58a6ff" stopOpacity={0.34} />
-                            <stop offset="95%" stopColor="#58a6ff" stopOpacity={0.015} />
+                            <stop offset="0%" stopColor="#238453" stopOpacity={0.34} />
+                            <stop offset="95%" stopColor="#238453" stopOpacity={0.015} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid stroke="#1b3049" strokeDasharray="3 5" vertical={false} />
-                        <XAxis dataKey="year" tick={{ fill: "#7188a4", fontSize: 9 }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fill: "#7188a4", fontSize: 9 }} axisLine={false} tickLine={false} />
+                        <CartesianGrid stroke="#dfe7dd" strokeDasharray="3 5" vertical={false} />
+                        <XAxis dataKey="year" tick={{ fill: "#7a877d", fontSize: 9 }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fill: "#7a877d", fontSize: 9 }} axisLine={false} tickLine={false} />
                         <Tooltip content={<CustomTooltip />} />
-                        <Area type="monotone" dataKey="runs" name="Runs" stroke="#63b4ff" strokeWidth={2.3} fill="url(#runsGradient)" activeDot={{ r: 4, fill: "#a5d7ff", stroke: "#12365a", strokeWidth: 2 }} />
+                        <Area type="monotone" dataKey="runs" name="Runs" stroke="#1c6948" strokeWidth={2.3} fill="url(#runsGradient)" activeDot={{ r: 4, fill: "#e3b43f", stroke: "#12365a", strokeWidth: 2 }} />
                       </AreaChart>
                     </ResponsiveContainer>
                   ) : <div className="empty-state">No yearly performance data available.</div>}
