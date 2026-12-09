@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, BarChart3, Check, Plus, Search, Trash2, Users } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-const API = (process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com").replace(/\/$/, "");
+const API = "/api/proxy";
 const formats = ["All", "ODI", "Test", "T20I", "T20", "First-class", "List A"];
 
 type PlayerOption = {
