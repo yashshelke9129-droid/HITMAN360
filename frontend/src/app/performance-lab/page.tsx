@@ -10,7 +10,7 @@ import {
   Tooltip, XAxis, YAxis
 } from "recharts";
 
-const API = (process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com").replace(/\/$/, "");
+const API = "/api/proxy";
 const number = (value: number | null | undefined) => new Intl.NumberFormat("en-IN").format(Number(value ?? 0));
 const decimal = (value: number | null | undefined) => value == null ? "—" : Number(value).toFixed(2);
 
