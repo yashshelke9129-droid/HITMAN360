@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Target,
   Trophy,
-  Zap,
   Users,
   Award,
 } from "lucide-react";
@@ -46,18 +45,16 @@ import {
   TableSkeleton,
 } from "@/components/DashboardSkeletons";
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com"
-).replace(/\/$/, "");
+const API_BASE = "/api/proxy";
 
 const FORMAT_COLORS: Record<string, string> = {
-  Test: "#58a6ff",
-  ODI: "#37d6b0",
-  T20I: "#a78bfa",
-  T20: "#f5b85c",
-  "First-class": "#f472b6",
-  "List A": "#67d4e8",
-  Other: "#91a4bd",
+  Test: "#153b32",
+  ODI: "#16845a",
+  T20I: "#d6a52c",
+  T20: "#c7464b",
+  "First-class": "#315c80",
+  "List A": "#8b9b43",
+  Other: "#87919a",
 };
 
 const FORMAT_ORDER = ["Test", "ODI", "T20I", "T20"];
@@ -195,6 +192,69 @@ interface DashboardData {
   competitions: CompetitionsResponse | null;
   topInnings: TopInningsResponse | null;
   recentMatches: RecentMatchesResponse | null;
+}
+
+const DASHBOARD_CACHE_KEY = "hitman360.dashboard.cache.v1";
+const DASHBOARD_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+const EMPTY_DASHBOARD_DATA: DashboardData = {
+  profile: null,
+  summary: null,
+  years: null,
+  competitions: null,
+  topInnings: null,
+  recentMatches: null,
+};
+
+function readDashboardCache(): DashboardData | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(DASHBOARD_CACHE_KEY);
+    if (!raw) return null;
+
+    const cached = JSON.parse(raw) as {
+      savedAt?: number;
+      data?: Partial<DashboardData>;
+    };
+
+    const isExpired =
+      typeof cached.savedAt !== "number" ||
+      Date.now() - cached.savedAt > DASHBOARD_CACHE_TTL_MS ||
+      Date.now() < cached.savedAt;
+
+    if (isExpired || !cached.data || typeof cached.data !== "object") {
+      window.localStorage.removeItem(DASHBOARD_CACHE_KEY);
+      return null;
+    }
+
+    return { ...EMPTY_DASHBOARD_DATA, ...cached.data };
+  } catch {
+    return null;
+  }
+}
+
+function writeDashboardCache<K extends keyof DashboardData>(
+  key: K,
+  value: DashboardData[K],
+): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    const current = readDashboardCache() ?? EMPTY_DASHBOARD_DATA;
+    const next = { ...current, [key]: value } as DashboardData;
+
+    window.localStorage.setItem(
+      DASHBOARD_CACHE_KEY,
+      JSON.stringify({ savedAt: Date.now(), data: next }),
+    );
+  } catch {
+    // Storage may be unavailable in private browsing or restricted environments.
+  }
+}
+
+function hasCompleteDashboardData(data: DashboardData): boolean {
+  return Object.values(data).every((value) => value !== null);
 }
 
 const NAV_ITEMS = [
@@ -401,57 +461,71 @@ export default function Home() {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
 
+    // Update each section as soon as its own request completes instead of
+    // waiting for the slowest API request before rendering any new data.
     const requests = await Promise.allSettled([
-      fetchApi<ProfileResponse>("/api/career/profile"),
-      fetchApi<SummaryResponse>("/api/career/summary"),
-      fetchApi<YearsResponse>("/api/career/years"),
-      fetchApi<CompetitionsResponse>("/api/career/competitions"),
-      fetchApi<TopInningsResponse>("/api/career/top-innings?limit=8"),
-      fetchApi<RecentMatchesResponse>("/api/matches/recent?limit=8"),
+      fetchApi<ProfileResponse>("/api/career/profile").then((value) => {
+        writeDashboardCache("profile", value);
+        setData((previous) => ({ ...previous, profile: value }));
+        return value;
+      }),
+      fetchApi<SummaryResponse>("/api/career/summary").then((value) => {
+        writeDashboardCache("summary", value);
+        setData((previous) => ({ ...previous, summary: value }));
+        return value;
+      }),
+      fetchApi<YearsResponse>("/api/career/years").then((value) => {
+        writeDashboardCache("years", value);
+        setData((previous) => ({ ...previous, years: value }));
+        return value;
+      }),
+      fetchApi<CompetitionsResponse>("/api/career/competitions").then((value) => {
+        writeDashboardCache("competitions", value);
+        setData((previous) => ({ ...previous, competitions: value }));
+        return value;
+      }),
+      fetchApi<TopInningsResponse>("/api/career/top-innings?limit=8").then((value) => {
+        writeDashboardCache("topInnings", value);
+        setData((previous) => ({ ...previous, topInnings: value }));
+        return value;
+      }),
+      fetchApi<RecentMatchesResponse>("/api/matches/recent?limit=8").then((value) => {
+        writeDashboardCache("recentMatches", value);
+        setData((previous) => ({ ...previous, recentMatches: value }));
+        return value;
+      }),
     ]);
 
-    const errors: string[] = [];
-    const nextData: DashboardData = {
-      profile: null,
-      summary: null,
-      years: null,
-      competitions: null,
-      topInnings: null,
-      recentMatches: null,
-    };
+    const errors = requests.flatMap((result) =>
+      result.status === "rejected"
+        ? [
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason),
+          ]
+        : [],
+    );
 
-    const keys: Array<keyof DashboardData> = [
-      "profile",
-      "summary",
-      "years",
-      "competitions",
-      "topInnings",
-      "recentMatches",
-    ];
-
-    requests.forEach((result, index) => {
-      const key = keys[index];
-      if (result.status === "fulfilled") {
-        (nextData[key] as unknown) = result.value;
-      } else {
-        errors.push(result.reason instanceof Error ? result.reason.message : String(result.reason));
-      }
-    });
-
-    setData((previous) => ({
-      profile: nextData.profile ?? previous.profile,
-      summary: nextData.summary ?? previous.summary,
-      years: nextData.years ?? previous.years,
-      competitions: nextData.competitions ?? previous.competitions,
-      topInnings: nextData.topInnings ?? previous.topInnings,
-      recentMatches: nextData.recentMatches ?? previous.recentMatches,
-    }));
     setApiErrors(errors);
     setLoading(false);
     setRefreshing(false);
   }, []);
 
   useEffect(() => {
+    const cached = readDashboardCache();
+
+    if (cached) {
+      setData(cached);
+
+      const complete = hasCompleteDashboardData(cached);
+      setLoading(!complete);
+
+      // A complete cache is shown immediately and refreshed in the background.
+      // A partial cache keeps skeletons only for the sections still missing.
+      void loadData(complete);
+      return;
+    }
+
     void loadData();
   }, [loadData]);
 
@@ -460,7 +534,7 @@ export default function Home() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const showIntroLoader = loading || !minLoaderElapsed;
+  const showIntroLoader = loading && !minLoaderElapsed;
 
   const formats = data.summary?.formats ?? [];
   const yearRows = data.years?.yearly_performance ?? [];
@@ -553,8 +627,8 @@ export default function Home() {
         <div className="content-wrap">
           <div className="page-heading" id="overview">
             <div>
-              <div className="eyebrow">Player performance intelligence / 01</div>
-              <h1 className="page-title">Command Center</h1>
+              <div className="eyebrow"><span className="eyebrow-signal" /> PLAYER PERFORMANCE INTELLIGENCE <span className="eyebrow-index">/ 01</span></div>
+              <h1 className="page-title">Command <span>Center</span></h1>
               <p className="page-description">A data-led view of Rohit Sharma&apos;s recorded cricket career and match performances.</p>
             </div>
             <button className="refresh-button" onClick={() => void loadData(true)} disabled={refreshing}>
@@ -571,41 +645,51 @@ export default function Home() {
             </div>
           )}
 
-          <section className="hero-card" aria-label="Player profile hero">
-            <div className="hero-copy">
-              <div className="hero-kicker"><Zap size={13} /> The Hitman / Career intelligence</div>
-              <h2 className="hero-title">ROHIT <span>SHARMA</span></h2>
-              <div className="hero-subtitle">India · Opening Batter · Right-hand Bat</div>
-              <p className="hero-description">
-                Explore format-wise performance, scoring patterns, competitions and match history through an interactive cricket analytics workspace.
-              </p>
-              <div className="hero-tags">
-                <span className="hero-tag"><ShieldCheck size={11} /> Registry verified</span>
-                <span className="hero-tag"><Database size={11} /> Cricsheet historical data</span>
-                <span className="hero-tag"><Activity size={11} /> {formatNumber(totals.matches)} recorded match appearances</span>
+          <section className="athlete-stage" aria-label="Rohit Sharma player performance profile">
+            <div className="athlete-stage-rail">
+              <span className="athlete-stage-index">H360 / ATHLETE PROFILE 001</span>
+              <span className="athlete-stage-source"><i /> ARCHIVE CONNECTED · CRICSHEET</span>
+            </div>
+            <div className="athlete-stage-main">
+              <div className="athlete-stage-copy">
+                <div className="athlete-stage-kicker"><span>INDIA</span><span className="athlete-kicker-divider" /> OPENING BATTER <span className="athlete-kicker-divider" /> RIGHT-HAND BAT</div>
+                <div className="athlete-stage-title">ROHIT<br /><em>SHARMA</em></div>
+                <p className="athlete-stage-description">A career performance dossier. Explore batting output, format splits, scoring behaviour and match-by-match records from the imported historical archive.</p>
+                <div className="athlete-stage-actions">
+                  <a href="#career-snapshot" className="athlete-primary-action">EXPLORE PERFORMANCE <span>↗</span></a>
+                  <span className="athlete-registry">REGISTRY ID <strong>740742EF</strong></span>
+                </div>
+              </div>
+              <div className="athlete-stage-portrait" aria-label="Rohit Sharma portrait">
+                <div className="athlete-portrait-coordinate">19°N / 72°E · INDIA</div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/Hitman.jpg" alt="Rohit Sharma in India cricket colours" width="440" height="520" fetchPriority="high" />
+                <div className="athlete-portrait-caption"><span>PLAYER DOSSIER</span><strong>THE HITMAN</strong></div>
+                <div className="athlete-portrait-watermark">45</div>
+              </div>
+              <div className="athlete-stage-scoreboard">
+                <div className="scoreboard-heading"><span>CAREER INDEX</span><span>01 / 03</span></div>
+                <div className="scoreboard-stat scoreboard-stat-primary"><span>RUNS RECORDED</span><strong>{formatNumber(totals.runs)}</strong><small>ACROSS IMPORTED FORMATS</small></div>
+                <div className="scoreboard-stat"><span>MATCH APPEARANCES</span><strong>{formatNumber(totals.matches)}</strong></div>
+                <div className="scoreboard-stat"><span>CENTURIES</span><strong>{formatNumber(totals.centuries)}</strong></div>
+                <div className="scoreboard-stat"><span>BATTING AVERAGE</span><strong>{totals.average.toFixed(2)}</strong></div>
+                <div className="scoreboard-foot"><span className="scoreboard-live-dot" /> DATASET-BASED PERFORMANCE</div>
               </div>
             </div>
-            <div className="hero-visual" aria-label="Rohit Sharma portrait">
-              <div className="hero-image-halo" />
-              <div className="hero-image-ring" />
-              <div className="hero-image-frame">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/Hitman.jpg"
-                  alt="Rohit Sharma in India cricket colours"
-                  width="320"
-                  height="380"
-                  fetchPriority="high"
-                />
-              </div>
-              <div className="hero-image-stamp">
-                <span>PLAYER DOSSIER</span>
-                <strong>HITMAN 360</strong>
-              </div>
+            <div className="athlete-stage-bottom">
+              <span><b>01</b> CAREER OVERVIEW</span><span><b>02</b> FORMAT INTELLIGENCE</span><span><b>03</b> MATCH ARCHIVE</span>
+              <span className="athlete-stage-bottom-note">SOURCE COVERAGE · NOT A COMPLETE OFFICIAL CAREER CLAIM</span>
             </div>
           </section>
 
-          <section className="section-block" aria-label="Career key performance indicators">
+          <div className="telemetry-strip" aria-label="Dashboard system information">
+            <div><span className="telemetry-pulse" /><span>ANALYTICS ENGINE</span><strong>READY</strong></div>
+            <div><span>PLAYER REGISTRY</span><strong>740742EF</strong></div>
+            <div><span>DATA SOURCE</span><strong>CRICSHEET MEN&apos;S JSON</strong></div>
+            <div><span>CAREER COVERAGE</span><strong>IMPORTED RECORDS</strong></div>
+          </div>
+
+          <section className="section-block" id="career-snapshot" aria-label="Career key performance indicators">
             <div className="section-head">
               <div>
                 <h3 className="section-title">Career snapshot</h3>
@@ -680,15 +764,15 @@ export default function Home() {
                       <AreaChart data={yearlyChart} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                         <defs>
                           <linearGradient id="runsGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#58a6ff" stopOpacity={0.34} />
-                            <stop offset="95%" stopColor="#58a6ff" stopOpacity={0.015} />
+                            <stop offset="0%" stopColor="#238453" stopOpacity={0.34} />
+                            <stop offset="95%" stopColor="#238453" stopOpacity={0.015} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid stroke="#1b3049" strokeDasharray="3 5" vertical={false} />
-                        <XAxis dataKey="year" tick={{ fill: "#7188a4", fontSize: 9 }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fill: "#7188a4", fontSize: 9 }} axisLine={false} tickLine={false} />
+                        <CartesianGrid stroke="#dfe7dd" strokeDasharray="3 5" vertical={false} />
+                        <XAxis dataKey="year" tick={{ fill: "#7a877d", fontSize: 9 }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fill: "#7a877d", fontSize: 9 }} axisLine={false} tickLine={false} />
                         <Tooltip content={<CustomTooltip />} />
-                        <Area type="monotone" dataKey="runs" name="Runs" stroke="#63b4ff" strokeWidth={2.3} fill="url(#runsGradient)" activeDot={{ r: 4, fill: "#a5d7ff", stroke: "#12365a", strokeWidth: 2 }} />
+                        <Area type="monotone" dataKey="runs" name="Runs" stroke="#1c6948" strokeWidth={2.3} fill="url(#runsGradient)" activeDot={{ r: 4, fill: "#e3b43f", stroke: "#12365a", strokeWidth: 2 }} />
                       </AreaChart>
                     </ResponsiveContainer>
                   ) : <div className="empty-state">No yearly performance data available.</div>}

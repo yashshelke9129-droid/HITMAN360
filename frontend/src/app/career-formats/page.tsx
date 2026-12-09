@@ -88,8 +88,7 @@ type YearsResponse = {
   yearly_performance: YearStat[];
 };
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com";
+const API_BASE = "/api/proxy";
 
 const FORMAT_OPTIONS: FormatName[] = [
   "All",
@@ -100,10 +99,10 @@ const FORMAT_OPTIONS: FormatName[] = [
 ];
 
 const FORMAT_COLORS: Record<string, string> = {
-  Test: "#60a5fa",
-  ODI: "#34d399",
-  T20I: "#a78bfa",
-  T20: "#fbbf24",
+  Test: "#153b32",
+  ODI: "#16845a",
+  T20I: "#d6a52c",
+  T20: "#c7464b",
 };
 
 const number = (value: number | null | undefined) =>
@@ -669,7 +668,7 @@ export default function CareerFormatsPage() {
                               style={{
                                 background:
                                   FORMAT_COLORS[item.match_format] ||
-                                  "#60a5fa",
+                                  "#153b32",
                               }}
                             />
                             {item.match_format}
@@ -686,7 +685,7 @@ export default function CareerFormatsPage() {
                               width: `${width}%`,
                               background:
                                 FORMAT_COLORS[item.match_format] ||
-                                "#60a5fa",
+                                "#153b32",
                             }}
                           />
                         </div>
@@ -768,13 +767,13 @@ export default function CareerFormatsPage() {
                       <Bar
                         dataKey="fours"
                         name="Fours"
-                        fill="#34d399"
+                        fill="#16845a"
                         radius={[6, 6, 0, 0]}
                       />
                       <Bar
                         dataKey="sixes"
                         name="Sixes"
-                        fill="#a78bfa"
+                        fill="#d6a52c"
                         radius={[6, 6, 0, 0]}
                       />
                     </BarChart>
@@ -832,7 +831,7 @@ export default function CareerFormatsPage() {
                               style={{
                                 background:
                                   FORMAT_COLORS[item.match_format] ||
-                                  "#60a5fa",
+                                  "#153b32",
                               }}
                             />
                             {item.match_format}

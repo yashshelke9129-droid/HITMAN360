@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 
-const API = (process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com").replace(/\/$/, "");
+const API = "/api/proxy";
 const PAGE_SIZE = 25;
 const formats = ["All", "ODI", "Test", "T20I", "T20", "First-class", "List A", "Other"];
 
