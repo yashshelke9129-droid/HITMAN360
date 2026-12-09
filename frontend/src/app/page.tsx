@@ -46,9 +46,7 @@ import {
   TableSkeleton,
 } from "@/components/DashboardSkeletons";
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com"
-).replace(/\/$/, "");
+const API_BASE = "/api/proxy";
 
 const FORMAT_COLORS: Record<string, string> = {
   Test: "#58a6ff",
