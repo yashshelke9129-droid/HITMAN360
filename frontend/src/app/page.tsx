@@ -532,7 +532,7 @@ export default function Home() {
     void loadData();
   }, [loadData]);
 
-    useEffect(() => {
+  useEffect(() => {
     const timer = window.setTimeout(() => setMinLoaderElapsed(true), 750);
     return () => window.clearTimeout(timer);
   }, []);
