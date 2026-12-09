@@ -20,7 +20,7 @@ export function HitmanLoader({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.02 }}
           transition={{ duration: 0.45, ease: "easeOut" }}
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#06101d]/95 px-6 backdrop-blur-xl"
+          className="hitman-loader fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#030b12]/96 px-6 backdrop-blur-xl"
           role="status"
           aria-live="polite"
           aria-label="Loading HITMAN 360"
