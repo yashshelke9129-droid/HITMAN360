@@ -7,7 +7,7 @@ import {
   RefreshCw, ShieldCheck, TriangleAlert
 } from "lucide-react";
 
-const API = (process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com").replace(/\/$/, "");
+const API = "/api/proxy";
 const number = (value: number | null | undefined) => new Intl.NumberFormat("en-IN").format(Number(value ?? 0));
 const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Not recorded";
 
