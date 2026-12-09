@@ -197,6 +197,69 @@ interface DashboardData {
   recentMatches: RecentMatchesResponse | null;
 }
 
+const DASHBOARD_CACHE_KEY = "hitman360.dashboard.cache.v1";
+const DASHBOARD_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+const EMPTY_DASHBOARD_DATA: DashboardData = {
+  profile: null,
+  summary: null,
+  years: null,
+  competitions: null,
+  topInnings: null,
+  recentMatches: null,
+};
+
+function readDashboardCache(): DashboardData | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(DASHBOARD_CACHE_KEY);
+    if (!raw) return null;
+
+    const cached = JSON.parse(raw) as {
+      savedAt?: number;
+      data?: Partial<DashboardData>;
+    };
+
+    const isExpired =
+      typeof cached.savedAt !== "number" ||
+      Date.now() - cached.savedAt > DASHBOARD_CACHE_TTL_MS ||
+      Date.now() < cached.savedAt;
+
+    if (isExpired || !cached.data || typeof cached.data !== "object") {
+      window.localStorage.removeItem(DASHBOARD_CACHE_KEY);
+      return null;
+    }
+
+    return { ...EMPTY_DASHBOARD_DATA, ...cached.data };
+  } catch {
+    return null;
+  }
+}
+
+function writeDashboardCache<K extends keyof DashboardData>(
+  key: K,
+  value: DashboardData[K],
+): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    const current = readDashboardCache() ?? EMPTY_DASHBOARD_DATA;
+    const next = { ...current, [key]: value } as DashboardData;
+
+    window.localStorage.setItem(
+      DASHBOARD_CACHE_KEY,
+      JSON.stringify({ savedAt: Date.now(), data: next }),
+    );
+  } catch {
+    // Storage may be unavailable in private browsing or restricted environments.
+  }
+}
+
+function hasCompleteDashboardData(data: DashboardData): boolean {
+  return Object.values(data).every((value) => value !== null);
+}
+
 const NAV_ITEMS = [
   { id: "overview", label: "Command Center", icon: LayoutDashboard },
   { id: "formats", label: "Career Formats", icon: BarChart3 },
@@ -401,66 +464,80 @@ export default function Home() {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
 
+    // Update each section as soon as its own request completes instead of
+    // waiting for the slowest API request before rendering any new data.
     const requests = await Promise.allSettled([
-      fetchApi<ProfileResponse>("/api/career/profile"),
-      fetchApi<SummaryResponse>("/api/career/summary"),
-      fetchApi<YearsResponse>("/api/career/years"),
-      fetchApi<CompetitionsResponse>("/api/career/competitions"),
-      fetchApi<TopInningsResponse>("/api/career/top-innings?limit=8"),
-      fetchApi<RecentMatchesResponse>("/api/matches/recent?limit=8"),
+      fetchApi<ProfileResponse>("/api/career/profile").then((value) => {
+        writeDashboardCache("profile", value);
+        setData((previous) => ({ ...previous, profile: value }));
+        return value;
+      }),
+      fetchApi<SummaryResponse>("/api/career/summary").then((value) => {
+        writeDashboardCache("summary", value);
+        setData((previous) => ({ ...previous, summary: value }));
+        return value;
+      }),
+      fetchApi<YearsResponse>("/api/career/years").then((value) => {
+        writeDashboardCache("years", value);
+        setData((previous) => ({ ...previous, years: value }));
+        return value;
+      }),
+      fetchApi<CompetitionsResponse>("/api/career/competitions").then((value) => {
+        writeDashboardCache("competitions", value);
+        setData((previous) => ({ ...previous, competitions: value }));
+        return value;
+      }),
+      fetchApi<TopInningsResponse>("/api/career/top-innings?limit=8").then((value) => {
+        writeDashboardCache("topInnings", value);
+        setData((previous) => ({ ...previous, topInnings: value }));
+        return value;
+      }),
+      fetchApi<RecentMatchesResponse>("/api/matches/recent?limit=8").then((value) => {
+        writeDashboardCache("recentMatches", value);
+        setData((previous) => ({ ...previous, recentMatches: value }));
+        return value;
+      }),
     ]);
 
-    const errors: string[] = [];
-    const nextData: DashboardData = {
-      profile: null,
-      summary: null,
-      years: null,
-      competitions: null,
-      topInnings: null,
-      recentMatches: null,
-    };
+    const errors = requests.flatMap((result) =>
+      result.status === "rejected"
+        ? [
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason),
+          ]
+        : [],
+    );
 
-    const keys: Array<keyof DashboardData> = [
-      "profile",
-      "summary",
-      "years",
-      "competitions",
-      "topInnings",
-      "recentMatches",
-    ];
-
-    requests.forEach((result, index) => {
-      const key = keys[index];
-      if (result.status === "fulfilled") {
-        (nextData[key] as unknown) = result.value;
-      } else {
-        errors.push(result.reason instanceof Error ? result.reason.message : String(result.reason));
-      }
-    });
-
-    setData((previous) => ({
-      profile: nextData.profile ?? previous.profile,
-      summary: nextData.summary ?? previous.summary,
-      years: nextData.years ?? previous.years,
-      competitions: nextData.competitions ?? previous.competitions,
-      topInnings: nextData.topInnings ?? previous.topInnings,
-      recentMatches: nextData.recentMatches ?? previous.recentMatches,
-    }));
     setApiErrors(errors);
     setLoading(false);
     setRefreshing(false);
   }, []);
 
   useEffect(() => {
+    const cached = readDashboardCache();
+
+    if (cached) {
+      setData(cached);
+
+      const complete = hasCompleteDashboardData(cached);
+      setLoading(!complete);
+
+      // A complete cache is shown immediately and refreshed in the background.
+      // A partial cache keeps skeletons only for the sections still missing.
+      void loadData(complete);
+      return;
+    }
+
     void loadData();
   }, [loadData]);
 
-  useEffect(() => {
+    useEffect(() => {
     const timer = window.setTimeout(() => setMinLoaderElapsed(true), 750);
     return () => window.clearTimeout(timer);
   }, []);
 
-  const showIntroLoader = loading || !minLoaderElapsed;
+  const showIntroLoader = loading && !minLoaderElapsed;
 
   const formats = data.summary?.formats ?? [];
   const yearRows = data.years?.yearly_performance ?? [];
