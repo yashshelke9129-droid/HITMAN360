@@ -630,8 +630,8 @@ export default function Home() {
         <div className="content-wrap">
           <div className="page-heading" id="overview">
             <div>
-              <div className="eyebrow">Player performance intelligence / 01</div>
-              <h1 className="page-title">Command Center</h1>
+              <div className="eyebrow"><span className="eyebrow-signal" /> PLAYER PERFORMANCE INTELLIGENCE <span className="eyebrow-index">/ 01</span></div>
+              <h1 className="page-title">Command <span>Center</span></h1>
               <p className="page-description">A data-led view of Rohit Sharma&apos;s recorded cricket career and match performances.</p>
             </div>
             <button className="refresh-button" onClick={() => void loadData(true)} disabled={refreshing}>
@@ -649,6 +649,10 @@ export default function Home() {
           )}
 
           <section className="hero-card" aria-label="Player profile hero">
+            <div className="hero-card-topline" aria-hidden="true">
+              <span><i /> ATHLETE DOSSIER <b>/</b> PROFILE 001</span>
+              <span>CRICSHEET ARCHIVE <b>·</b> ID 740742EF</span>
+            </div>
             <div className="hero-copy">
               <div className="hero-kicker"><Zap size={13} /> The Hitman / Career intelligence</div>
               <h2 className="hero-title">ROHIT <span>SHARMA</span></h2>
@@ -660,6 +664,11 @@ export default function Home() {
                 <span className="hero-tag"><ShieldCheck size={11} /> Registry verified</span>
                 <span className="hero-tag"><Database size={11} /> Cricsheet historical data</span>
                 <span className="hero-tag"><Activity size={11} /> {formatNumber(totals.matches)} recorded match appearances</span>
+              </div>
+              <div className="hero-quick-stats" aria-label="Selected career totals">
+                <div><span>RUNS INDEXED</span><strong>{formatNumber(totals.runs)}</strong></div>
+                <div><span>MATCHES LOGGED</span><strong>{formatNumber(totals.matches)}</strong></div>
+                <div><span>100s RECORDED</span><strong>{formatNumber(totals.centuries)}</strong></div>
               </div>
             </div>
             <div className="hero-visual" aria-label="Rohit Sharma portrait">
@@ -681,6 +690,13 @@ export default function Home() {
               </div>
             </div>
           </section>
+
+          <div className="telemetry-strip" aria-label="Dashboard system information">
+            <div><span className="telemetry-pulse" /><span>ANALYTICS ENGINE</span><strong>READY</strong></div>
+            <div><span>PLAYER REGISTRY</span><strong>740742EF</strong></div>
+            <div><span>DATA SOURCE</span><strong>CRICSHEET MEN&apos;S JSON</strong></div>
+            <div><span>CAREER COVERAGE</span><strong>IMPORTED RECORDS</strong></div>
+          </div>
 
           <section className="section-block" aria-label="Career key performance indicators">
             <div className="section-head">
