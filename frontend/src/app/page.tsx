@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Target,
   Trophy,
-  Zap,
   Users,
   Award,
 } from "lucide-react";
