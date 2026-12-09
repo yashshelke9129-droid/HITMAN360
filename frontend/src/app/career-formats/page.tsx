@@ -88,8 +88,7 @@ type YearsResponse = {
   yearly_performance: YearStat[];
 };
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "https://hitman360-api-prod.onrender.com";
+const API_BASE = "/api/proxy";
 
 const FORMAT_OPTIONS: FormatName[] = [
   "All",
